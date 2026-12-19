@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { isAdminAuthenticated } from "@/lib/auth";
+import { deletePromoAsset, upsertPromoAsset } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+const promoSchema = z.object({
+  id: z.string().optional(),
+  kind: z.enum(["menu_book", "discount_poster"]),
+  title: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(300).default(""),
+  imageUrl: z.string().trim().min(1, "Gambar wajib diunggah."),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().default(1),
+});
+
+export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const body = await req.json();
+    const parsed = promoSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Data aset tidak valid." },
+        { status: 400 }
+      );
+    }
+    const asset = await upsertPromoAsset(parsed.data);
+    return NextResponse.json({ asset });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Gagal menyimpan aset." },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "ID wajib." }, { status: 400 });
+  }
+  await deletePromoAsset(id);
+  return NextResponse.json({ ok: true });
+}

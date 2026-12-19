@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), "Playfair Display", ui-serif, Georgia, serif;
+}
+
+:root {
+  --emerald-deep: #0f4c3a;
+  --emerald-dark: #0a3629;
+  --emerald-soft: #e8f1ed;
+  --gold-accent: #c48f45;
+  --gold-soft: #f8f1e4;
+  --cream-bg: #faf8f4;
+  --surface: #ffffff;
+  --border-warm: #e6dfd3;
+  --ink-primary: #1a2420;
+  --ink-muted: #5c6b64;
+}
+
+html {
+  background-color: var(--cream-bg);
+  color: var(--ink-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--cream-bg);
+  color: var(--ink-primary);
+  min-height: 100dvh;
+}
+
+/* Smooth safe-area bottom padding for iOS notch/home-indicator devices */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Hide scrollbars cleanly for horizontal carousels on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

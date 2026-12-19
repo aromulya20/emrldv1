@@ -1,0 +1,30 @@
+import type {
+  BackupLog,
+  BankAccount,
+  LocationGroup,
+  MenuItem,
+  OperationalStatus,
+  PromoAsset,
+  Reservation,
+  RestaurantSettings,
+  SeatLock,
+} from "@/lib/types";
+
+export interface AdminOverviewData {
+  settings: RestaurantSettings;
+  operational: OperationalStatus;
+  todayWib: string;
+  tomorrowWib: string;
+  storageMode: {
+    database: "neon-postgres" | "local-json";
+    uploads: "vercel-blob" | "local-disk";
+  };
+  activeLocksCount: number;
+  activeLocks: SeatLock[];
+  bankAccounts: BankAccount[];
+  locations: LocationGroup[];
+  menuItems: MenuItem[];
+  promoAssets: PromoAsset[];
+  reservations: Reservation[];
+  backupLogs: BackupLog[];
+}
