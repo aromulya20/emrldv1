@@ -1,19 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "app/api/schedules/daily-backup/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "schedule/v1beta"
-        }
-      ]
-    }
-  },
   "schedules": {
     "daily-backup": {
       "schedule": "0 22 * * *",
       "timezone": "Asia/Jakarta",
-      "function": "api/schedules/daily-backup"
+      "path": "/api/schedules/daily-backup",
+      "requestMethod": "POST"
     }
   }
 }

@@ -56,6 +56,7 @@ Buka:
    - `ADMIN_USERNAME`
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET` (string acak min. 32 karakter)
+   - `CRON_SECRET` (string acak min. 16 karakter untuk mengamankan endpoint backup otomatis `/api/schedules/daily-backup`)
    - `GOOGLE_SHEETS_WEBHOOK_URL` (opsional, juga dapat diisi langsung dari Panel Admin)
    - `GOOGLE_SHEETS_BACKUP_SECRET` (opsional)
 4. Deploy! `vercel.json` sudah mengonfigurasi jadwal backup otomatis harian **22:00 WIB** (`Asia/Jakarta`) menggunakan **Vercel Schedules** (`@vercel/schedules`).
