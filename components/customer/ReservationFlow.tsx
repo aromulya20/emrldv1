@@ -33,10 +33,12 @@ import type {
   MenuItem,
   OperationalStatus,
   PromoAsset,
+  Reservation,
   SeatLock,
 } from "@/lib/types";
 import ClosedScreen from "./ClosedScreen";
 import PromoGalleryModal from "./PromoGalleryModal";
+import ReceiptView from "./ReceiptView";
 
 interface BootstrapData {
   settings: {
@@ -152,6 +154,8 @@ export default function ReservationFlow({
   const [proofPreview, setProofPreview] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submittedReservation, setSubmittedReservation] =
+    useState<Reservation | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fallbackSessionRef = useRef("");
   const previewObjectUrlRef = useRef("");
@@ -316,12 +320,36 @@ export default function ReservationFlow({
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [remainingSeconds]);
 
-  if (!operational.isOpen) {
+  if (!operational.isOpen && !submittedReservation) {
     return (
       <ClosedScreen
         restaurantName={settings.restaurantName}
         tagline={settings.tagline}
         operational={operational}
+      />
+    );
+  }
+
+  if (submittedReservation) {
+    return (
+      <ReceiptView
+        reservation={submittedReservation}
+        restaurantName={settings.restaurantName}
+        address={settings.address}
+        adminWhatsapp={settings.adminWhatsapp}
+        onResetToHome={() => {
+          setSubmittedReservation(null);
+          setStep(1);
+          setCart({});
+          setSelectedDate("");
+          setSelectedLocationId("");
+          setDpAmountInput("");
+          setProofUrl("");
+          setProofPreview("");
+          setCustomerNote("");
+          window.history.replaceState(null, "", "/");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
       />
     );
   }
@@ -532,7 +560,7 @@ export default function ReservationFlow({
       });
 
       const { data } = await parseJsonSafe<{
-        reservation?: { code: string };
+        reservation?: Reservation;
         error?: string;
       }>(res);
       if (!res.ok || !data?.reservation) {
@@ -547,7 +575,13 @@ export default function ReservationFlow({
       }
 
       setActiveLock(null);
-      router.push(`/bukti/${encodeURIComponent(data.reservation.code)}`);
+      setSubmittedReservation(data.reservation);
+      window.history.replaceState(
+        null,
+        "",
+        `/bukti/${encodeURIComponent(data.reservation.code)}`
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal mengirim reservasi."

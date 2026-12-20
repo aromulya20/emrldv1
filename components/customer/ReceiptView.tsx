@@ -30,6 +30,7 @@ interface ReceiptViewProps {
   restaurantName: string;
   address: string;
   adminWhatsapp: string;
+  onResetToHome?: () => void;
 }
 
 export default function ReceiptView({
@@ -37,13 +38,16 @@ export default function ReceiptView({
   restaurantName,
   address,
   adminWhatsapp,
+  onResetToHome,
 }: ReceiptViewProps) {
   const [receiptUrl, setReceiptUrl] = useState("");
   const [downloaded, setDownloaded] = useState(false);
 
   useEffect(() => {
-    setReceiptUrl(window.location.href);
-  }, []);
+    setReceiptUrl(
+      `${window.location.origin}/bukti/${encodeURIComponent(reservation.code)}`
+    );
+  }, [reservation.code]);
 
   const makanan = reservation.items.filter((i) => i.category === "makanan");
   const minuman = reservation.items.filter((i) => i.category === "minuman");
@@ -69,7 +73,7 @@ export default function ReceiptView({
             icon: Clock,
             bg: "bg-amber-50 border-amber-200 text-amber-800",
             pill: "bg-amber-500 text-white",
-            desc: "Bukti transfer berhasil diterima dan sedang menunggu konfirmasi admin.",
+            desc: "Pesanan Anda sudah masuk ke sistem beserta bukti transfer DP dan sedang menunggu validasi oleh admin.",
           };
 
   const StatusIcon = statusMeta.icon;
@@ -89,13 +93,24 @@ export default function ReceiptView({
     <main className="min-h-dvh bg-[#faf8f4] py-6 px-4 pb-16">
       <div className="max-w-lg mx-auto space-y-4">
         <div className="flex items-center justify-between no-print">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5c6b64] hover:text-[#0f4c3a]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Kembali ke Beranda
-          </Link>
+          {onResetToHome ? (
+            <button
+              type="button"
+              onClick={onResetToHome}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5c6b64] hover:text-[#0f4c3a]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Beranda
+            </button>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5c6b64] hover:text-[#0f4c3a]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Beranda
+            </Link>
+          )}
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5c6b64]">
             <Camera className="h-3.5 w-3.5" />
             Siap di-screenshot
@@ -106,7 +121,7 @@ export default function ReceiptView({
         <article className="bg-white border border-[#e6dfd3] rounded-3xl overflow-hidden shadow-md">
           <div className="bg-[#0f4c3a] px-6 py-6 text-center text-white border-b-4 border-[#c48f45]">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#d9e6e0] font-semibold">
-              Bukti Pemesanan Reservasi
+              Bukti Pembayaran & Pemesanan
             </p>
             <h1 className="font-serif text-3xl font-semibold mt-1">
               {restaurantName}
@@ -325,7 +340,9 @@ export default function ReceiptView({
             className="w-full h-12 rounded-2xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition"
           >
             <Download className="h-4 w-4" />
-            {downloaded ? "Bukti Berhasil Diunduh (PNG)" : "Download Bukti Pemesanan (PNG)"}
+            {downloaded
+              ? "Bukti Berhasil Disimpan (PNG)"
+              : "Simpan / Download Bukti (PNG)"}
           </button>
 
           <p className="text-center text-xs text-[#5c6b64] pt-1">
