@@ -193,6 +193,23 @@ export default function AdminDashboard({
 
       {/* Main Content */}
       <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-10 max-w-6xl w-full mx-auto">
+        {data.storageMode.database !== "neon-postgres" ||
+        data.storageMode.uploads !== "vercel-blob" ? (
+          <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 space-y-1 no-print">
+            <p className="font-bold">
+              ⚠️ Penyimpanan Permanen Belum Lengkap
+            </p>
+            <p>
+              {data.storageMode.database !== "neon-postgres"
+                ? "Database Neon Postgres belum terhubung (DATABASE_URL kosong). Di Vercel, pesanan baru tidak akan sinkron antar-halaman/admin sampai Neon Postgres dihubungkan di tab Storage lalu di-Redeploy. "
+                : ""}
+              {data.storageMode.uploads !== "vercel-blob"
+                ? "Vercel Blob belum terhubung (BLOB_READ_WRITE_TOKEN kosong), sehingga gambar bukti transfer disimpan sementara."
+                : ""}
+            </p>
+          </div>
+        ) : null}
+
         <div className="hidden lg:flex justify-end mb-3 no-print">
           <button
             type="button"

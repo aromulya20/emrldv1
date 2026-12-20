@@ -17,10 +17,14 @@ import type {
   SeatLock,
 } from "../types";
 import { mutateLocalDb, readLocalDb } from "./local-store";
-import { mutatePostgresDb, readPostgresDb } from "./postgres-store";
+import {
+  getDatabaseUrl,
+  mutatePostgresDb,
+  readPostgresDb,
+} from "./postgres-store";
 
 function isPostgresEnabled(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  return Boolean(getDatabaseUrl());
 }
 
 export async function readDb(): Promise<LocalDbSchema> {

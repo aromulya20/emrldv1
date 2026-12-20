@@ -2,8 +2,17 @@ import { neon } from "@neondatabase/serverless";
 import type { LocalDbSchema } from "../types";
 import { buildSeedData } from "./seed";
 
+export function getDatabaseUrl(): string {
+  return (
+    process.env.DATABASE_URL ||
+    process.env.DATABASE_URL_POOLED ||
+    process.env.POSTGRES_URL ||
+    ""
+  ).trim();
+}
+
 function getSql() {
-  const url = process.env.DATABASE_URL;
+  const url = getDatabaseUrl();
   if (!url) {
     throw new Error("DATABASE_URL belum dikonfigurasi.");
   }
