@@ -18,6 +18,7 @@ export interface AdminOverviewData {
   storageMode: {
     database: "neon-postgres" | "local-json";
     uploads: "vercel-blob" | "local-disk";
+    blobEnvKeys?: string[];
   };
   activeLocksCount: number;
   activeLocks: SeatLock[];

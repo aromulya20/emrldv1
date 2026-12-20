@@ -21,11 +21,34 @@ const MAX_BYTES = 4 * 1024 * 1024; // 4MB
 
 export type UploadFolder = "proofs" | "locations" | "menu" | "promos";
 
-export function isBlobConfigured(): boolean {
-  return Boolean(
-    process.env.BLOB_READ_WRITE_TOKEN ||
-      (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN)
+export function getBlobReadWriteToken(): string {
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    return process.env.BLOB_READ_WRITE_TOKEN.trim();
+  }
+  const prefixedKey = Object.keys(process.env).find(
+    (k) => k.endsWith("_BLOB_READ_WRITE_TOKEN") && process.env[k]
   );
+  return prefixedKey ? (process.env[prefixedKey] || "").trim() : "";
+}
+
+export function getBlobStoreId(): string {
+  if (process.env.BLOB_STORE_ID) {
+    return process.env.BLOB_STORE_ID.trim();
+  }
+  const prefixedKey = Object.keys(process.env).find(
+    (k) => k.endsWith("_BLOB_STORE_ID") && process.env[k]
+  );
+  return prefixedKey ? (process.env[prefixedKey] || "").trim() : "";
+}
+
+export function isBlobConfigured(): boolean {
+  return Boolean(getBlobReadWriteToken() || getBlobStoreId());
+}
+
+export function getBlobEnvKeyNames(): string[] {
+  return Object.keys(process.env)
+    .filter((k) => k.includes("BLOB"))
+    .sort();
 }
 
 export async function saveUploadedImage(
@@ -45,20 +68,35 @@ export async function saveUploadedImage(
   const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const relPath = `${folder}/${fileName}`;
 
-  if (isBlobConfigured()) {
-    const blob = await put(relPath, file, {
-      access: "public",
-      addRandomSuffix: true,
-      contentType: file.type,
-    });
-    return blob.url;
+  const rwToken = getBlobReadWriteToken();
+  const storeId = getBlobStoreId();
+
+  if (rwToken || storeId) {
+    try {
+      const blob = await put(relPath, file, {
+        access: "public",
+        addRandomSuffix: true,
+        contentType: file.type,
+        ...(rwToken ? { token: rwToken } : { storeId }),
+      });
+      return blob.url;
+    } catch (err) {
+      console.error("Vercel Blob put() error:", err);
+      // Graceful fallback only if running without working Blob credentials
+      if (!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)) {
+        throw err;
+      }
+      throw new Error(
+        "Gagal menyimpan gambar ke Vercel Blob. Periksa konfigurasi store Blob di Vercel."
+      );
+    }
   }
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // On Vercel without BLOB_READ_WRITE_TOKEN, return a data URL fallback so
-  // uploads don't crash on the read-only filesystem (/var/task).
+  // On Vercel without Blob configured, return a data URL fallback so uploads
+  // don't crash on the read-only filesystem (/var/task).
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
     return `data:${file.type};base64,${buffer.toString("base64")}`;
   }

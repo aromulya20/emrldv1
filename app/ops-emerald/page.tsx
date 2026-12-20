@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
-import { isBlobConfigured } from "@/lib/storage";
+import { isBlobConfigured, getBlobEnvKeyNames } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminLoginForm from "@/components/admin/AdminLoginForm";
@@ -25,6 +25,10 @@ export default async function HiddenAdminPage() {
   const activeLocks = db.seatLocks.filter(
     (l) => new Date(l.expiresAt).getTime() > nowMs
   );
+  const lockedSeatsTotal = activeLocks.reduce(
+    (sum, l) => sum + l.seatCount,
+    0
+  );
 
   return (
     <AdminDashboard
@@ -36,8 +40,9 @@ export default async function HiddenAdminPage() {
         storageMode: {
           database: getDatabaseUrl() ? "neon-postgres" : "local-json",
           uploads: isBlobConfigured() ? "vercel-blob" : "local-disk",
+          blobEnvKeys: getBlobEnvKeyNames(),
         },
-        activeLocksCount: activeLocks.length,
+        activeLocksCount: lockedSeatsTotal,
         activeLocks,
         bankAccounts: [...db.bankAccounts].sort(
           (a, b) => a.sortOrder - b.sortOrder

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
-import { isBlobConfigured } from "@/lib/storage";
+import { getBlobEnvKeyNames, isBlobConfigured } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,10 @@ export async function GET() {
     const activeLocks = db.seatLocks.filter(
       (l) => new Date(l.expiresAt).getTime() > nowMs
     );
+    const lockedSeatsTotal = activeLocks.reduce(
+      (sum, l) => sum + l.seatCount,
+      0
+    );
 
     return NextResponse.json({
       settings: db.settings,
@@ -27,8 +31,9 @@ export async function GET() {
       storageMode: {
         database: getDatabaseUrl() ? "neon-postgres" : "local-json",
         uploads: isBlobConfigured() ? "vercel-blob" : "local-disk",
+        blobEnvKeys: getBlobEnvKeyNames(),
       },
-      activeLocksCount: activeLocks.length,
+      activeLocksCount: lockedSeatsTotal,
       activeLocks,
       bankAccounts: [...db.bankAccounts].sort((a, b) => a.sortOrder - b.sortOrder),
       locations: [...db.locations].sort((a, b) => a.sortOrder - b.sortOrder),
