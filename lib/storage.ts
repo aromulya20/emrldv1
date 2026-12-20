@@ -21,6 +21,13 @@ const MAX_BYTES = 4 * 1024 * 1024; // 4MB
 
 export type UploadFolder = "proofs" | "locations" | "menu" | "promos";
 
+export function isBlobConfigured(): boolean {
+  return Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN ||
+      (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN)
+  );
+}
+
 export async function saveUploadedImage(
   file: File,
   folder: UploadFolder
@@ -38,7 +45,7 @@ export async function saveUploadedImage(
   const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const relPath = `${folder}/${fileName}`;
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (isBlobConfigured()) {
     const blob = await put(relPath, file, {
       access: "public",
       addRandomSuffix: true,

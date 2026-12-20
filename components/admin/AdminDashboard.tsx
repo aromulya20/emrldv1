@@ -204,7 +204,7 @@ export default function AdminDashboard({
                 ? "Database Neon Postgres belum terhubung (DATABASE_URL kosong). Di Vercel, pesanan baru tidak akan sinkron antar-halaman/admin sampai Neon Postgres dihubungkan di tab Storage lalu di-Redeploy. "
                 : ""}
               {data.storageMode.uploads !== "vercel-blob"
-                ? "Vercel Blob belum terhubung (BLOB_READ_WRITE_TOKEN kosong), sehingga gambar bukti transfer disimpan sementara."
+                ? "Vercel Blob belum terhubung (BLOB_READ_WRITE_TOKEN / BLOB_STORE_ID kosong), sehingga gambar bukti transfer disimpan sementara."
                 : ""}
             </p>
           </div>

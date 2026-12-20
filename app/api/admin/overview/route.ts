@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
+import { isBlobConfigured } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET() {
       tomorrowWib: getTomorrowWib(),
       storageMode: {
         database: getDatabaseUrl() ? "neon-postgres" : "local-json",
-        uploads: process.env.BLOB_READ_WRITE_TOKEN ? "vercel-blob" : "local-disk",
+        uploads: isBlobConfigured() ? "vercel-blob" : "local-disk",
       },
       activeLocksCount: activeLocks.length,
       activeLocks,
