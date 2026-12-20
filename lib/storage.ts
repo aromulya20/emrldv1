@@ -47,10 +47,18 @@ export async function saveUploadedImage(
     return blob.url;
   }
 
-  // Fallback local disk storage for local development
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  // On Vercel without BLOB_READ_WRITE_TOKEN, return a data URL fallback so
+  // uploads don't crash on the read-only filesystem (/var/task).
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return `data:${file.type};base64,${buffer.toString("base64")}`;
+  }
+
+  // Local disk storage for local development
   const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
   await fs.mkdir(uploadDir, { recursive: true });
-  const arrayBuffer = await file.arrayBuffer();
-  await fs.writeFile(path.join(uploadDir, fileName), Buffer.from(arrayBuffer));
+  await fs.writeFile(path.join(uploadDir, fileName), buffer);
   return `/uploads/${folder}/${fileName}`;
 }
