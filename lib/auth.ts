@@ -15,8 +15,8 @@ export function verifyAdminCredentials(
   username: string,
   password: string
 ): boolean {
-  const expectedUser = process.env.ADMIN_USERNAME || "admin";
-  const expectedPass = process.env.ADMIN_PASSWORD || "emerald-admin-2026";
+  const expectedUser = (process.env.ADMIN_USERNAME || "admin").trim();
+  const expectedPass = (process.env.ADMIN_PASSWORD || "emerald-admin-2026").trim();
 
   const uA = Buffer.from(username);
   const uB = Buffer.from(expectedUser);

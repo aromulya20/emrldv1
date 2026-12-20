@@ -276,5 +276,7 @@ export function downloadReceiptPng(
   const link = document.createElement("a");
   link.download = `bukti-reservasi-${reservation.code}.png`;
   link.href = canvas.toDataURL("image/png");
+  document.body.appendChild(link);
   link.click();
+  document.body.removeChild(link);
 }

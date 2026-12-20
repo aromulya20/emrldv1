@@ -32,6 +32,16 @@ export async function PATCH(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (
+      parsed.data.openHourWib !== undefined &&
+      parsed.data.closeHourWib !== undefined &&
+      parsed.data.openHourWib >= parsed.data.closeHourWib
+    ) {
+      return NextResponse.json(
+        { error: "Jam buka harus lebih awal daripada jam tutup." },
+        { status: 400 }
+      );
+    }
     const settings = await updateSettings(parsed.data);
     return NextResponse.json({ settings });
   } catch (err) {

@@ -270,16 +270,15 @@ export async function createReservationFromLock(input: {
   customerNote?: string;
 }): Promise<Reservation> {
   return mutateDb((db) => {
-    const op = getOperationalStatus(db.settings);
-    if (!op.isOpen) {
-      throw new Error(op.message);
-    }
-
     const nowMs = Date.now();
     purgeExpiredLocks(db, nowMs);
 
     const lock = db.seatLocks.find((l) => l.sessionToken === input.sessionToken);
     if (!lock) {
+      const op = getOperationalStatus(db.settings);
+      if (!op.isOpen) {
+        throw new Error(op.message);
+      }
       throw new Error(
         "Waktu penguncian kursi (10 menit) telah habis atau kursi belum dipilih. Silakan pilih ulang lokasi & kursi."
       );

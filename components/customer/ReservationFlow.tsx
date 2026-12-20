@@ -24,7 +24,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
-import { uploadImageToServer } from "@/lib/image-client";
+import { parseJsonSafe, uploadImageToServer } from "@/lib/image-client";
 import { formatTanggalId, formatTanggalPendek } from "@/lib/time";
 import type {
   BankAccount,
@@ -153,9 +153,36 @@ export default function ReservationFlow({
   const [uploadingProof, setUploadingProof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fallbackSessionRef = useRef("");
+  const previewObjectUrlRef = useRef("");
+
+  const resolveSessionToken = useCallback(() => {
+    if (sessionToken) return sessionToken;
+    if (fallbackSessionRef.current) return fallbackSessionRef.current;
+    const tok = getOrCreateSessionToken();
+    fallbackSessionRef.current = tok;
+    setSessionToken(tok);
+    return tok;
+  }, [sessionToken]);
 
   useEffect(() => {
-    setSessionToken(getOrCreateSessionToken());
+    const tok = getOrCreateSessionToken();
+    fallbackSessionRef.current = tok;
+    setSessionToken(tok);
+  }, []);
+
+  useEffect(() => {
+    if (errorMsg) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [errorMsg]);
+
+  useEffect(() => {
+    return () => {
+      if (previewObjectUrlRef.current) {
+        URL.revokeObjectURL(previewObjectUrlRef.current);
+      }
+    };
   }, []);
 
   // Countdown timer for the 10-minute seat lock
@@ -198,12 +225,14 @@ export default function ReservationFlow({
       const res = await fetch(`/api/availability?${qs.toString()}`, {
         cache: "no-store",
       });
-      const data = (await res.json()) as {
+      const { data } = await parseJsonSafe<{
         quotas?: DateQuotaSummary[];
         error?: string;
-      };
-      if (!res.ok) throw new Error(data.error || "Gagal memuat kuota tanggal.");
-      setDateQuotas(data.quotas ?? []);
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data?.error || "Gagal memuat kuota tanggal.");
+      }
+      setDateQuotas(data?.quotas ?? []);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal memuat data tanggal."
@@ -225,12 +254,12 @@ export default function ReservationFlow({
         const res = await fetch(`/api/locations?${qs.toString()}`, {
           cache: "no-store",
         });
-        const data = (await res.json()) as {
+        const { data } = await parseJsonSafe<{
           locations?: LocationAvailability[];
           error?: string;
-        };
-        if (!res.ok) throw new Error(data.error || "Gagal memuat lokasi.");
-        setLocations(data.locations ?? []);
+        }>(res);
+        if (!res.ok) throw new Error(data?.error || "Gagal memuat lokasi.");
+        setLocations(data?.locations ?? []);
       } catch (err) {
         setErrorMsg(
           err instanceof Error ? err.message : "Gagal memuat kelompok lokasi."
@@ -359,8 +388,7 @@ export default function ReservationFlow({
     setLocking(true);
     setErrorMsg(null);
     try {
-      const tok = sessionToken || getOrCreateSessionToken();
-      if (!sessionToken) setSessionToken(tok);
+      const tok = resolveSessionToken();
 
       const res = await fetch("/api/locks", {
         method: "POST",
@@ -374,13 +402,13 @@ export default function ReservationFlow({
           seatCount,
         }),
       });
-      const data = (await res.json()) as {
+      const { data } = await parseJsonSafe<{
         lock?: SeatLock;
         location?: { name: string };
         error?: string;
-      };
-      if (!res.ok || !data.lock) {
-        throw new Error(data.error || "Gagal mengunci kursi.");
+      }>(res);
+      if (!res.ok || !data?.lock) {
+        throw new Error(data?.error || "Gagal mengunci kursi.");
       }
 
       setActiveLock({
@@ -425,16 +453,25 @@ export default function ReservationFlow({
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     setErrorMsg(null);
     setUploadingProof(true);
     try {
+      if (previewObjectUrlRef.current) {
+        URL.revokeObjectURL(previewObjectUrlRef.current);
+      }
       const localUrl = URL.createObjectURL(file);
+      previewObjectUrlRef.current = localUrl;
       setProofPreview(localUrl);
       const uploadedUrl = await uploadImageToServer(file, "proofs");
       setProofUrl(uploadedUrl);
     } catch (err) {
+      if (previewObjectUrlRef.current) {
+        URL.revokeObjectURL(previewObjectUrlRef.current);
+        previewObjectUrlRef.current = "";
+      }
       setProofPreview("");
       setProofUrl("");
       setErrorMsg(
@@ -458,6 +495,12 @@ export default function ReservationFlow({
       setErrorMsg("Mohon masukkan jumlah DP yang ditransfer.");
       return;
     }
+    if (bankAccounts.length === 0) {
+      setErrorMsg(
+        "Nomor rekening tujuan belum diatur oleh restoran. Silakan hubungi admin."
+      );
+      return;
+    }
     if (!selectedBank) {
       setErrorMsg("Pilih bank tujuan transfer.");
       return;
@@ -469,11 +512,12 @@ export default function ReservationFlow({
 
     setSubmitting(true);
     try {
+      const tok = resolveSessionToken();
       const res = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionToken,
+          sessionToken: tok,
           items: cartItems.map((i) => ({
             menuItemId: i.id,
             quantity: i.quantity,
@@ -487,12 +531,19 @@ export default function ReservationFlow({
         }),
       });
 
-      const data = (await res.json()) as {
+      const { data } = await parseJsonSafe<{
         reservation?: { code: string };
         error?: string;
-      };
-      if (!res.ok || !data.reservation) {
-        throw new Error(data.error || "Gagal mengirim reservasi.");
+      }>(res);
+      if (!res.ok || !data?.reservation) {
+        if (res.status === 413) {
+          throw new Error(
+            "Ukuran bukti transfer terlalu besar. Coba unggah ulang screenshot yang lebih ringan."
+          );
+        }
+        throw new Error(
+          data?.error || `Gagal menyimpan reservasi (HTTP ${res.status}).`
+        );
       }
 
       setActiveLock(null);

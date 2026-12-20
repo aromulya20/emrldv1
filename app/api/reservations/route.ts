@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
     const reservation = await createReservationFromLock(parsed.data);
     return NextResponse.json({ reservation }, { status: 201 });
   } catch (err) {
+    console.error("Create reservation error:", err);
     const message =
       err instanceof Error ? err.message : "Gagal menyimpan reservasi.";
     return NextResponse.json({ error: message }, { status: 400 });

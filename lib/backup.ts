@@ -50,7 +50,9 @@ export function buildReservationsCsv(reservations: Reservation[]): string {
       getStatusLabel(r.status),
       r.customerNote,
       r.adminNote,
-      r.paymentProofUrl,
+      r.paymentProofUrl.startsWith("data:")
+        ? "[Gambar tersimpan di aplikasi - aktifkan Vercel Blob]"
+        : r.paymentProofUrl,
       r.createdAt,
     ]
       .map(escapeCsvCell)
@@ -111,7 +113,9 @@ export async function runSpreadsheetBackup(options: {
     bankTarget: r.bankTarget,
     senderName: r.senderName,
     status: getStatusLabel(r.status),
-    paymentProofUrl: r.paymentProofUrl,
+    paymentProofUrl: r.paymentProofUrl.startsWith("data:")
+      ? "[Gambar tersimpan di aplikasi - aktifkan Vercel Blob untuk link URL]"
+      : r.paymentProofUrl,
     customerNote: r.customerNote,
     adminNote: r.adminNote,
     createdAt: r.createdAt,

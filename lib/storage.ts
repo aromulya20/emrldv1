@@ -56,9 +56,9 @@ export async function saveUploadedImage(
     return `data:${file.type};base64,${buffer.toString("base64")}`;
   }
 
-  // Local disk storage for local development
+  // Local disk storage for local development (served dynamically via /api/uploads/...)
   const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
   await fs.mkdir(uploadDir, { recursive: true });
   await fs.writeFile(path.join(uploadDir, fileName), buffer);
-  return `/uploads/${folder}/${fileName}`;
+  return `/api/uploads/${folder}/${fileName}`;
 }
