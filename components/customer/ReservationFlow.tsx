@@ -12,6 +12,7 @@ import {
   Coffee,
   Copy,
   FileText,
+  History,
   ImagePlus,
   Loader2,
   Lock,
@@ -25,6 +26,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
+import { saveReservationToHistory } from "@/lib/customer-history";
 import { parseJsonSafe, uploadImageToServer } from "@/lib/image-client";
 import { isPdfAsset } from "@/lib/security";
 import { formatTanggalId, formatTanggalPendek } from "@/lib/time";
@@ -40,6 +42,7 @@ import type {
 } from "@/lib/types";
 import SiteFooter from "@/components/SiteFooter";
 import ClosedScreen from "./ClosedScreen";
+import CustomerHistorySection from "./CustomerHistorySection";
 import PromoGalleryModal from "./PromoGalleryModal";
 import ReceiptView from "./ReceiptView";
 
@@ -113,8 +116,9 @@ export default function ReservationFlow({
   const [sessionToken, setSessionToken] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Step 1 lookup code
+  // Step 1 lookup code & saved history count
   const [lookupCode, setLookupCode] = useState("");
+  const [historyCount, setHistoryCount] = useState(0);
   const [showPromoModal, setShowPromoModal] = useState<
     null | "all" | "menu_book" | "discount_poster"
   >(null);
@@ -599,6 +603,7 @@ export default function ReservationFlow({
         );
       }
 
+      saveReservationToHistory(data.reservation);
       setActiveLock(null);
       setSubmittedReservation(data.reservation);
       window.history.replaceState(
@@ -658,16 +663,36 @@ export default function ReservationFlow({
             </div>
           </div>
 
-          {promoAssets.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setShowPromoModal("all")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fbf3e3] to-[#f5e7ca] hover:brightness-[0.98] border border-[#e7d2a8] px-3.5 py-1.5 text-xs font-semibold text-[#865919] shrink-0 shadow-xs transition active:scale-95"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Buku Menu</span>
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2 shrink-0">
+            {step === 1 && historyCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  document
+                    .getElementById("riwayat-reservasi")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf3ee] hover:bg-[#dcebe3] border border-[#cde0d5] px-3 py-1.5 text-xs font-semibold text-[#0e4a38] shrink-0 shadow-xs transition active:scale-95"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Riwayat</span>
+                <span className="h-4.5 min-w-4.5 px-1 rounded-full bg-[#0e4a38] text-[#f3cf92] text-[10px] font-bold flex items-center justify-center">
+                  {historyCount}
+                </span>
+              </button>
+            ) : null}
+
+            {promoAssets.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowPromoModal("all")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fbf3e3] to-[#f5e7ca] hover:brightness-[0.98] border border-[#e7d2a8] px-3.5 py-1.5 text-xs font-semibold text-[#865919] shrink-0 shadow-xs transition active:scale-95"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Buku Menu</span>
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* Labeled Step Progress Bar (Steps 2..6) */}
@@ -903,6 +928,9 @@ export default function ReservationFlow({
                 </div>
               </section>
             ) : null}
+
+            {/* Riwayat Reservasi Saya (tersimpan otomatis di perangkat ini) */}
+            <CustomerHistorySection onCountChange={setHistoryCount} />
 
             {/* Cek Status Reservasi */}
             <section className="surface-card rounded-3xl p-4 sm:p-5 space-y-3">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Clock, Moon, Search, Sparkles } from "lucide-react";
 import type { OperationalStatus } from "@/lib/types";
 import SiteFooter from "@/components/SiteFooter";
+import CustomerHistorySection from "./CustomerHistorySection";
 
 interface ClosedScreenProps {
   restaurantName: string;
@@ -83,6 +84,8 @@ export default function ClosedScreen({
               </p>
             </div>
           </div>
+
+          <CustomerHistorySection compact />
 
           <div className="pt-4 border-t border-[#e8e1d5] text-left">
             <p className="text-xs font-semibold text-[#4e5d56] mb-2.5">

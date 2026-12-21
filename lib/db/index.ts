@@ -379,6 +379,50 @@ export async function getReservationByCode(
   return db.reservations.find((r) => r.code.toUpperCase() === normalized) ?? null;
 }
 
+export interface ReservationHistorySummary {
+  code: string;
+  customerName: string;
+  reservationDate: string;
+  locationName: string;
+  seatCount: number;
+  dpAmount: number;
+  subtotal: number;
+  status: ReservationStatus;
+  itemCount: number;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getReservationSummariesByCodes(
+  codes: string[]
+): Promise<ReservationHistorySummary[]> {
+  if (codes.length === 0) return [];
+  const db = await readDb();
+  const wanted = new Set(codes.map((c) => c.trim().toUpperCase()));
+
+  return db.reservations
+    .filter((r) => wanted.has(r.code.toUpperCase()))
+    .map((r) => ({
+      code: r.code,
+      customerName: r.customerName,
+      reservationDate: r.reservationDate,
+      locationName: r.locationName,
+      seatCount: r.seatCount,
+      dpAmount: r.dpAmount,
+      subtotal: r.subtotal,
+      status: r.status,
+      itemCount: r.items.reduce((sum, item) => sum + item.quantity, 0),
+      adminNote: r.adminNote,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+    }))
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+}
+
 export async function updateReservationStatus(
   id: string,
   status: ReservationStatus,

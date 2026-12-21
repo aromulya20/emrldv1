@@ -22,6 +22,7 @@ import {
   formatRupiah,
   getStatusLabel,
 } from "@/lib/format";
+import { saveReservationToHistory } from "@/lib/customer-history";
 import { downloadReceiptPng } from "@/lib/receipt-canvas";
 import { formatDateTimeWib, formatTanggalId } from "@/lib/time";
 import type { Reservation } from "@/lib/types";
@@ -49,7 +50,8 @@ export default function ReceiptView({
     setReceiptUrl(
       `${window.location.origin}/bukti/${encodeURIComponent(reservation.code)}`
     );
-  }, [reservation.code]);
+    saveReservationToHistory(reservation);
+  }, [reservation]);
 
   const makanan = reservation.items.filter((i) => i.category === "makanan");
   const minuman = reservation.items.filter((i) => i.category === "minuman");
