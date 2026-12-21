@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Tag, X } from "lucide-react";
+import { BookOpen, ExternalLink, FileText, Tag, X } from "lucide-react";
+import { isPdfAsset } from "@/lib/security";
 import type { PromoAsset } from "@/lib/types";
 
 interface PromoGalleryModalProps {
@@ -23,14 +24,14 @@ export default function PromoGalleryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
-      <div className="w-full max-w-2xl max-h-[90dvh] bg-[#faf8f4] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div className="w-full max-w-3xl max-h-[92dvh] bg-[#faf8f4] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#e6dfd3]">
           <div>
             <h3 className="text-base font-bold text-[#1a2420]">
               Buku Menu & Poster Diskon
             </h3>
             <p className="text-xs text-[#5c6b64]">
-              Ketuk gambar untuk memperbesar
+              Mendukung tampilan langsung Gambar & PDF
             </p>
           </div>
           <button
@@ -46,16 +47,8 @@ export default function PromoGalleryModal({
         <div className="flex gap-2 px-5 pt-3 pb-2 bg-white border-b border-[#e6dfd3] overflow-x-auto no-scrollbar">
           {[
             { id: "all", label: `Semua (${assets.length})` },
-            {
-              id: "discount_poster",
-              label: "Poster Diskon",
-              icon: Tag,
-            },
-            {
-              id: "menu_book",
-              label: "Buku Menu",
-              icon: BookOpen,
-            },
+            { id: "menu_book", label: "Buku Menu", icon: BookOpen },
+            { id: "discount_poster", label: "Poster Diskon", icon: Tag },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -80,40 +73,79 @@ export default function PromoGalleryModal({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           {filtered.length === 0 ? (
             <p className="text-sm text-center text-[#5c6b64] py-10">
-              Belum ada gambar pada kategori ini.
+              Belum ada buku menu atau poster pada kategori ini.
             </p>
           ) : (
-            filtered.map((asset) => (
-              <div
-                key={asset.id}
-                className="bg-white border border-[#e6dfd3] rounded-2xl overflow-hidden shadow-xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => setZoomUrl(asset.imageUrl)}
-                  className="block w-full text-left"
+            filtered.map((asset) => {
+              const pdf = isPdfAsset(asset);
+              return (
+                <div
+                  key={asset.id}
+                  className="bg-white border border-[#e6dfd3] rounded-2xl overflow-hidden shadow-xs"
                 >
-                  <img
-                    src={asset.imageUrl}
-                    alt={asset.title}
-                    className="w-full max-h-80 object-cover bg-[#efe9de]"
-                  />
-                </button>
-                <div className="p-4">
-                  <div className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#f8f1e4] text-[#8a5e1e] mb-1.5">
-                    {asset.kind === "discount_poster" ? "Poster Diskon" : "Buku Menu"}
+                  {pdf ? (
+                    <div className="bg-[#f4f1eb]">
+                      <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0f4c3a] text-white text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold truncate">
+                          <FileText className="h-4 w-4 text-[#f3cf92] shrink-0" />
+                          Dokumen PDF — {asset.title}
+                        </span>
+                        <a
+                          href={asset.imageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={`${asset.title.replace(/[^a-zA-Z0-9_-]+/g, "-")}.pdf`}
+                          className="inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 text-[11px] font-semibold shrink-0"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Buka / Unduh PDF
+                        </a>
+                      </div>
+                      <iframe
+                        src={asset.imageUrl}
+                        title={asset.title}
+                        className="w-full h-[58dvh] sm:h-[460px] bg-white border-0"
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setZoomUrl(asset.imageUrl)}
+                      className="block w-full text-left"
+                    >
+                      <img
+                        src={asset.imageUrl}
+                        alt={asset.title}
+                        className="w-full max-h-96 object-contain bg-[#f4f1eb]"
+                      />
+                    </button>
+                  )}
+
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#f8f1e4] text-[#8a5e1e]">
+                        {asset.kind === "discount_poster"
+                          ? "Poster Diskon"
+                          : "Buku Menu"}
+                      </span>
+                      {pdf ? (
+                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          PDF
+                        </span>
+                      ) : null}
+                    </div>
+                    <h4 className="font-semibold text-[#1a2420] text-sm">
+                      {asset.title}
+                    </h4>
+                    {asset.description ? (
+                      <p className="text-xs text-[#5c6b64] mt-1">
+                        {asset.description}
+                      </p>
+                    ) : null}
                   </div>
-                  <h4 className="font-semibold text-[#1a2420] text-sm">
-                    {asset.title}
-                  </h4>
-                  {asset.description ? (
-                    <p className="text-xs text-[#5c6b64] mt-1">
-                      {asset.description}
-                    </p>
-                  ) : null}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

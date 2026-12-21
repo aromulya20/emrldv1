@@ -24,6 +24,7 @@ import {
 import { downloadReceiptPng } from "@/lib/receipt-canvas";
 import { formatDateTimeWib, formatTanggalId } from "@/lib/time";
 import type { Reservation } from "@/lib/types";
+import SiteFooter from "@/components/SiteFooter";
 
 interface ReceiptViewProps {
   reservation: Reservation;
@@ -349,6 +350,8 @@ export default function ReceiptView({
             Simpan kode booking <strong className="text-[#0f4c3a]">{reservation.code}</strong> atau screenshot halaman ini untuk menunjukkan saat kedatangan.
           </p>
         </div>
+
+        <SiteFooter restaurantName={restaurantName} compact />
       </div>
     </main>
   );

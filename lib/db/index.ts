@@ -274,15 +274,16 @@ export async function createReservationFromLock(input: {
   customerNote?: string;
 }): Promise<Reservation> {
   return mutateDb((db) => {
+    const op = getOperationalStatus(db.settings);
+    if (!op.isOpen) {
+      throw new Error(op.message);
+    }
+
     const nowMs = Date.now();
     purgeExpiredLocks(db, nowMs);
 
     const lock = db.seatLocks.find((l) => l.sessionToken === input.sessionToken);
     if (!lock) {
-      const op = getOperationalStatus(db.settings);
-      if (!op.isOpen) {
-        throw new Error(op.message);
-      }
       throw new Error(
         "Waktu penguncian kursi (10 menit) telah habis atau kursi belum dipilih. Silakan pilih ulang lokasi & kursi."
       );
@@ -398,6 +399,160 @@ export async function updateReservationStatus(
       updatedAt: new Date().toISOString(),
     };
     return db.reservations[idx];
+  });
+}
+
+export async function markReservationWaSent(
+  id: string,
+  kind: "reminder" | "thankyou"
+): Promise<Reservation> {
+  return mutateDb((db) => {
+    const idx = db.reservations.findIndex((r) => r.id === id);
+    if (idx === -1) {
+      throw new Error("Reservasi tidak ditemukan.");
+    }
+    const nowIso = new Date().toISOString();
+    db.reservations[idx] = {
+      ...db.reservations[idx],
+      ...(kind === "reminder"
+        ? { reminderSentAt: db.reservations[idx].reminderSentAt || nowIso }
+        : { thankYouSentAt: db.reservations[idx].thankYouSentAt || nowIso }),
+      updatedAt: nowIso,
+    };
+    return db.reservations[idx];
+  });
+}
+
+export async function createAdminManualReservation(input: {
+  customerName: string;
+  customerPhone: string;
+  reservationDate: string;
+  locationId: string;
+  seatCount: number;
+  dpAmount: number;
+  bankTarget: string;
+  senderName: string;
+  status: ReservationStatus;
+  customerNote?: string;
+  adminNote?: string;
+}): Promise<Reservation> {
+  return mutateDb((db) => {
+    const loc = db.locations.find((l) => l.id === input.locationId);
+    if (!loc) {
+      throw new Error("Kelompok lokasi tidak ditemukan.");
+    }
+
+    let code = generateBookingCode(input.reservationDate);
+    while (db.reservations.some((r) => r.code === code)) {
+      code = generateBookingCode(input.reservationDate);
+    }
+
+    const nowIso = new Date().toISOString();
+    const reservation: Reservation = {
+      id: `res-${crypto.randomUUID().slice(0, 10)}`,
+      code,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      reservationDate: input.reservationDate,
+      locationId: loc.id,
+      locationName: loc.name,
+      seatCount: Math.max(1, Math.floor(input.seatCount)),
+      items: [],
+      subtotal: 0,
+      dpAmount: Math.max(0, Math.round(input.dpAmount)),
+      bankTarget: input.bankTarget.trim(),
+      senderName: input.senderName.trim(),
+      paymentProofUrl: "",
+      status: input.status,
+      adminNote: (input.adminNote ?? "Input manual admin").trim().slice(0, 300),
+      customerNote: (input.customerNote ?? "").trim().slice(0, 300),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    db.reservations.unshift(reservation);
+    return reservation;
+  });
+}
+
+export async function updateAdminReservationDetails(
+  id: string,
+  patch: {
+    customerName?: string;
+    customerPhone?: string;
+    reservationDate?: string;
+    locationId?: string;
+    seatCount?: number;
+    dpAmount?: number;
+    bankTarget?: string;
+    senderName?: string;
+    status?: ReservationStatus;
+    customerNote?: string;
+    adminNote?: string;
+  }
+): Promise<Reservation> {
+  return mutateDb((db) => {
+    const idx = db.reservations.findIndex((r) => r.id === id);
+    if (idx === -1) {
+      throw new Error("Reservasi tidak ditemukan.");
+    }
+
+    const current = db.reservations[idx];
+    let locationId = current.locationId;
+    let locationName = current.locationName;
+
+    if (patch.locationId && patch.locationId !== current.locationId) {
+      const loc = db.locations.find((l) => l.id === patch.locationId);
+      if (!loc) throw new Error("Kelompok lokasi tidak ditemukan.");
+      locationId = loc.id;
+      locationName = loc.name;
+    }
+
+    db.reservations[idx] = {
+      ...current,
+      customerName: patch.customerName?.trim() || current.customerName,
+      customerPhone: patch.customerPhone?.trim() || current.customerPhone,
+      reservationDate: patch.reservationDate || current.reservationDate,
+      locationId,
+      locationName,
+      seatCount:
+        patch.seatCount !== undefined
+          ? Math.max(1, Math.floor(patch.seatCount))
+          : current.seatCount,
+      dpAmount:
+        patch.dpAmount !== undefined
+          ? Math.max(0, Math.round(patch.dpAmount))
+          : current.dpAmount,
+      bankTarget:
+        patch.bankTarget !== undefined
+          ? patch.bankTarget.trim()
+          : current.bankTarget,
+      senderName:
+        patch.senderName !== undefined
+          ? patch.senderName.trim()
+          : current.senderName,
+      status: patch.status ?? current.status,
+      customerNote:
+        patch.customerNote !== undefined
+          ? patch.customerNote.trim().slice(0, 300)
+          : current.customerNote,
+      adminNote:
+        patch.adminNote !== undefined
+          ? patch.adminNote.trim().slice(0, 300)
+          : current.adminNote,
+      updatedAt: new Date().toISOString(),
+    };
+    return db.reservations[idx];
+  });
+}
+
+export async function deleteReservation(id: string): Promise<void> {
+  await mutateDb((db) => {
+    const exists = db.reservations.some((r) => r.id === id);
+    if (!exists) {
+      throw new Error("Reservasi tidak ditemukan.");
+    }
+    db.reservations = db.reservations.filter((r) => r.id !== id);
   });
 }
 

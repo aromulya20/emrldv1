@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { hasAdminPermission, isMasterAdmin } from "@/lib/permissions";
 import { formatTanggalId } from "@/lib/time";
+import SiteFooter from "@/components/SiteFooter";
 import BackupSettingsTab from "./BackupSettingsTab";
 import KitchenSummaryTab from "./KitchenSummaryTab";
 import LocationsTab from "./LocationsTab";
@@ -363,6 +364,9 @@ export default function AdminDashboard({
         hasAdminPermission(data.currentUser, "reservations") ? (
           <ReservationsTab
             reservations={data.reservations}
+            locations={data.locations}
+            bankAccounts={data.bankAccounts}
+            todayWib={data.todayWib}
             restaurantName={data.settings.restaurantName}
             onRefresh={() => refresh(false)}
           />
@@ -410,6 +414,8 @@ export default function AdminDashboard({
             onRefresh={() => refresh(false)}
           />
         ) : null}
+
+        <SiteFooter restaurantName={data.settings.restaurantName} />
       </main>
 
       {/* Modal Detail Kursi Sedang Dikunci */}

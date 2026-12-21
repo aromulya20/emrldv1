@@ -20,14 +20,16 @@ Aplikasi reservasi restoran ringan, mobile-first (Android & iOS), dan siap di-de
   - Username: `admin`
   - Password: `emerald-admin-2026`
 - Fitur Panel Admin:
-  1. **Validasi Pesanan Masuk**: cek bukti transfer (zoom), konfirmasi/batalkan pesanan, dan tombol **Reminder via WhatsApp**.
+  1. **Validasi Pesanan Masuk (Full CRUD)**: tambah reservasi manual, edit detail, hapus, cek bukti transfer (zoom), konfirmasi/batalkan pesanan, tombol **Reminder Hari-H WA** & **Ucapan Terima Kasih WA** (otomatis nonaktif permanen setelah dikirim).
   2. **Ringkasan Menu Dapur (Besok)**: default tanggal besok (WIB), filter **nama pelanggan**, **Makanan dan Minuman dipisah**, total agregat per menu, cetak & salin ke WA dapur.
   3. **Kelola Kelompok Tempat**: tambah/edit/hapus foto tempat, nama, keterangan, dan jumlah kursi.
-  4. **Kelola Buku Menu, Poster Diskon Khusus & Daftar Item Menu**.
-  5. **Backup Harian ke Google Sheets & Jam Operasional**:
-     - Sistem otomatis **tutup pukul 22:00 – 05:00 WIB** dan buka kembali pukul **05:00 WIB**.
-     - Backup otomatis berjalan setiap hari pukul **22:00 WIB** (`Asia/Jakarta`) via **Vercel Schedules** (`vercel.json`).
-     - Tersedia tombol **Backup Sekarang ke Sheets** dan **Export CSV** (kompatibel Excel / Google Sheets).
+  4. **Kelola Buku Menu (Gambar & PDF), Poster Diskon Khusus & Daftar Item Menu** (tampil langsung gambar maupun PDF inline).
+  5. **Backup Harian 2× Sehari ke Google Sheets & Jam Operasional**:
+     - Sistem otomatis **tutup pukul 22:00 – 05:00 WIB** (semua endpoint reservasi & upload bukti diblokir `403`) dan buka kembali pukul **05:00 WIB**.
+     - Backup otomatis berjalan **2× sehari pukul 12:00 WIB dan 22:00 WIB** (`Asia/Jakarta`) via **Vercel Schedules** (`vercel.json`).
+     - Template Google Apps Script v2 membuat 3 tab rapi: **`Ringkasan`** (dashboard KPI berumus), **`Data_Reservasi`** (auto-filter, warna status, hyperlink bukti TF, merge riwayat tanpa duplikat), dan **`Riwayat_Backup`**.
+     - Tersedia tombol **Export Excel (.xls)** berdesain rapi, **Export CSV**, dan **Backup Sekarang ke Sheets**.
+  6. **Master Akses (RBAC)**: kelola semua akun admin (Master Admin & Admin Operasional), reset password (hash `scrypt`), aktif/nonaktif, dan hak akses per menu.
 
 ---
 

@@ -26,12 +26,10 @@ export async function compressImageFile(
     throw new Error("File harus berupa gambar (JPG, PNG, atau WebP).");
   }
 
-  // Keep SVG untouched
   if (file.type === "image/svg+xml") {
     return file;
   }
 
-  // Always compress non-JPEG or files > 100KB so screenshots stay small
   if (file.type === "image/jpeg" && file.size < 100 * 1024) {
     return file;
   }
@@ -60,7 +58,6 @@ export async function compressImageFile(
     const ctx = canvas.getContext("2d");
     if (!ctx) return file;
 
-    // White background so transparent PNGs convert cleanly to JPEG
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.drawImage(img, 0, 0, targetW, targetH);
@@ -77,18 +74,33 @@ export async function compressImageFile(
   }
 }
 
-export async function uploadImageToServer(
+export async function uploadAssetToServer(
   file: File,
   folder: "proofs" | "locations" | "menu" | "promos"
-): Promise<string> {
-  const compressed = await compressImageFile(
-    file,
-    folder === "proofs" ? 960 : 1280,
-    folder === "proofs" ? 0.72 : 0.78
-  );
+): Promise<{ url: string; fileType: "image" | "pdf" }> {
+  const isPdf =
+    file.type === "application/pdf" ||
+    file.name.toLowerCase().endsWith(".pdf");
+
+  if (isPdf && folder !== "promos") {
+    throw new Error("File PDF hanya dapat diunggah untuk Buku Menu / Poster.");
+  }
+
+  let fileToSend = file;
+  if (isPdf) {
+    if (file.size > 4 * 1024 * 1024) {
+      throw new Error("Ukuran file PDF maksimal 4 MB.");
+    }
+  } else {
+    fileToSend = await compressImageFile(
+      file,
+      folder === "proofs" ? 960 : 1280,
+      folder === "proofs" ? 0.72 : 0.78
+    );
+  }
 
   const formData = new FormData();
-  formData.append("file", compressed);
+  formData.append("file", fileToSend);
   formData.append("folder", folder);
 
   const res = await fetch("/api/upload", {
@@ -96,14 +108,31 @@ export async function uploadImageToServer(
     body: formData,
   });
 
-  const { data } = await parseJsonSafe<{ url?: string; error?: string }>(res);
+  const { data } = await parseJsonSafe<{
+    url?: string;
+    fileType?: "image" | "pdf";
+    error?: string;
+  }>(res);
   if (!res.ok || !data?.url) {
     if (res.status === 413) {
       throw new Error(
-        "Ukuran gambar terlalu besar. Coba gunakan tangkapan layar (screenshot) atau kompres gambar terlebih dahulu."
+        "Ukuran file terlalu besar. Pastikan ukuran gambar/PDF di bawah 4 MB."
       );
     }
-    throw new Error(data?.error || `Gagal mengunggah gambar (HTTP ${res.status}).`);
+    throw new Error(
+      data?.error || `Gagal mengunggah file (HTTP ${res.status}).`
+    );
   }
-  return data.url;
+  return {
+    url: data.url,
+    fileType: data.fileType ?? (isPdf ? "pdf" : "image"),
+  };
+}
+
+export async function uploadImageToServer(
+  file: File,
+  folder: "proofs" | "locations" | "menu" | "promos"
+): Promise<string> {
+  const result = await uploadAssetToServer(file, folder);
+  return result.url;
 }

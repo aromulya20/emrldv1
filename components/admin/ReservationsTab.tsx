@@ -2,32 +2,64 @@
 
 import { useMemo, useState } from "react";
 import {
+  Bell,
+  Check,
   CheckCircle2,
   Coffee,
   ExternalLink,
   Eye,
-  MessageCircle,
+  Heart,
+  Pencil,
+  Plus,
   Search,
+  Trash2,
   Utensils,
   X,
   XCircle,
 } from "lucide-react";
 import {
   buildAdminReminderWaUrl,
+  buildAdminThankYouWaUrl,
   formatRupiah,
   getStatusLabel,
 } from "@/lib/format";
 import { formatDateTimeWib, formatTanggalId } from "@/lib/time";
-import type { Reservation, ReservationStatus } from "@/lib/types";
+import type {
+  BankAccount,
+  LocationGroup,
+  Reservation,
+  ReservationStatus,
+} from "@/lib/types";
 
 interface ReservationsTabProps {
   reservations: Reservation[];
+  locations: LocationGroup[];
+  bankAccounts: BankAccount[];
+  todayWib: string;
   restaurantName: string;
   onRefresh: () => Promise<void>;
 }
 
+interface ReservationFormState {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  reservationDate: string;
+  locationId: string;
+  seatCount: number;
+  dpAmount: number;
+  bankTarget: string;
+  senderName: string;
+  status: ReservationStatus;
+  customerNote: string;
+  adminNote: string;
+}
+
 export default function ReservationsTab({
   reservations,
+  locations,
+  bankAccounts,
+  todayWib,
   restaurantName,
   onRefresh,
 }: ReservationsTabProps) {
@@ -37,6 +69,27 @@ export default function ReservationsTab({
   const [proofModal, setProofModal] = useState<Reservation | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  // Create / Edit CRUD modal state
+  const [formOpen, setFormOpen] = useState(false);
+  const [savingForm, setSavingForm] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [form, setForm] = useState<ReservationFormState>({
+    id: "",
+    customerName: "",
+    customerPhone: "",
+    reservationDate: todayWib,
+    locationId: locations[0]?.id ?? "",
+    seatCount: 2,
+    dpAmount: 100000,
+    bankTarget: bankAccounts[0]
+      ? `${bankAccounts[0].bankName} - ${bankAccounts[0].accountNumber}`
+      : "",
+    senderName: "",
+    status: "confirmed",
+    customerNote: "",
+    adminNote: "",
+  });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -55,14 +108,103 @@ export default function ReservationsTab({
     });
   }, [reservations, statusFilter, search, dateFilter]);
 
-  const counts = useMemo(() => {
+  const stats = useMemo(() => {
+    const pending = reservations.filter((r) => r.status === "pending").length;
+    const confirmedList = reservations.filter((r) => r.status === "confirmed");
+    const cancelled = reservations.filter((r) => r.status === "cancelled").length;
+    const activeSeats = reservations
+      .filter((r) => r.status !== "cancelled")
+      .reduce((s, r) => s + r.seatCount, 0);
+    const confirmedDp = confirmedList.reduce((s, r) => s + r.dpAmount, 0);
     return {
       all: reservations.length,
-      pending: reservations.filter((r) => r.status === "pending").length,
-      confirmed: reservations.filter((r) => r.status === "confirmed").length,
-      cancelled: reservations.filter((r) => r.status === "cancelled").length,
+      pending,
+      confirmed: confirmedList.length,
+      cancelled,
+      activeSeats,
+      confirmedDp,
     };
   }, [reservations]);
+
+  const handleOpenCreate = () => {
+    setFormError("");
+    setForm({
+      id: "",
+      customerName: "",
+      customerPhone: "",
+      reservationDate: todayWib,
+      locationId: locations[0]?.id ?? "",
+      seatCount: 2,
+      dpAmount: 100000,
+      bankTarget: bankAccounts[0]
+        ? `${bankAccounts[0].bankName} - ${bankAccounts[0].accountNumber}`
+        : "",
+      senderName: "",
+      status: "confirmed",
+      customerNote: "",
+      adminNote: "Input manual admin",
+    });
+    setFormOpen(true);
+  };
+
+  const handleOpenEdit = (res: Reservation) => {
+    setFormError("");
+    setForm({
+      id: res.id,
+      customerName: res.customerName,
+      customerPhone: res.customerPhone,
+      reservationDate: res.reservationDate,
+      locationId: res.locationId,
+      seatCount: res.seatCount,
+      dpAmount: res.dpAmount,
+      bankTarget: res.bankTarget,
+      senderName: res.senderName,
+      status: res.status,
+      customerNote: res.customerNote,
+      adminNote: res.adminNote,
+    });
+    setFormOpen(true);
+  };
+
+  const handleSaveForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    setSavingForm(true);
+    try {
+      const payload = {
+        customerName: form.customerName,
+        customerPhone: form.customerPhone,
+        reservationDate: form.reservationDate,
+        locationId: form.locationId,
+        seatCount: Number(form.seatCount),
+        dpAmount: Number(form.dpAmount),
+        bankTarget: form.bankTarget,
+        senderName: form.senderName,
+        status: form.status,
+        customerNote: form.customerNote,
+        adminNote: form.adminNote,
+      };
+
+      const url = form.id
+        ? `/api/admin/reservations/${form.id}`
+        : "/api/admin/reservations";
+      const res = await fetch(url, {
+        method: form.id ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan reservasi.");
+      setFormOpen(false);
+      await onRefresh();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Gagal menyimpan reservasi."
+      );
+    } finally {
+      setSavingForm(false);
+    }
+  };
 
   const handleStatusChange = async (
     id: string,
@@ -89,15 +231,100 @@ export default function ReservationsTab({
     }
   };
 
+  const handleSendWaAndDisable = async (
+    res: Reservation,
+    kind: "reminder" | "thankyou"
+  ) => {
+    if (kind === "reminder" && res.reminderSentAt) return;
+    if (kind === "thankyou" && res.thankYouSentAt) return;
+
+    const url =
+      kind === "reminder"
+        ? buildAdminReminderWaUrl(res, restaurantName)
+        : buildAdminThankYouWaUrl(res, restaurantName);
+
+    window.open(url, "_blank", "noopener,noreferrer");
+
+    setUpdatingId(res.id);
+    try {
+      await fetch(`/api/admin/reservations/${res.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          kind === "reminder"
+            ? { markReminderSent: true }
+            : { markThankYouSent: true }
+        ),
+      });
+      await onRefresh();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDelete = async (res: Reservation) => {
+    if (
+      !confirm(
+        `Hapus permanen pesanan ${res.code} atas nama "${res.customerName}"?`
+      )
+    ) {
+      return;
+    }
+    setUpdatingId(res.id);
+    try {
+      const resp = await fetch(`/api/admin/reservations/${res.id}`, {
+        method: "DELETE",
+      });
+      if (!resp.ok) {
+        const err = (await resp.json()) as { error?: string };
+        alert(err.error || "Gagal menghapus pesanan.");
+        return;
+      }
+      await onRefresh();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#1a2420]">
             Validasi Pesanan Masuk
           </h2>
           <p className="text-xs text-[#5c6b64]">
-            Cek bukti transfer, konfirmasi/batalkan reservasi, dan kirim reminder via WhatsApp.
+            Kelola CRUD reservasi, cek bukti TF, kirim Reminder Hari-H & Ucapan Terima Kasih via WA (otomatis nonaktif setelah dikirim).
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleOpenCreate}
+          className="h-10 px-4 rounded-xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+        >
+          <Plus className="h-4 w-4" />
+          Tambah Pesanan
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-white border border-[#e6dfd3] rounded-2xl p-3.5">
+          <p className="text-[11px] font-semibold text-[#5c6b64]">Menunggu Validasi</p>
+          <p className="text-xl font-bold text-amber-700 mt-0.5">{stats.pending}</p>
+        </div>
+        <div className="bg-white border border-[#dce6e0] rounded-2xl p-3.5">
+          <p className="text-[11px] font-semibold text-emerald-700">Terkonfirmasi</p>
+          <p className="text-xl font-bold text-emerald-700 mt-0.5">{stats.confirmed}</p>
+        </div>
+        <div className="bg-white border border-[#e6dfd3] rounded-2xl p-3.5">
+          <p className="text-[11px] font-semibold text-[#5c6b64]">Kursi Aktif</p>
+          <p className="text-xl font-bold text-[#0f4c3a] mt-0.5">{stats.activeSeats}</p>
+        </div>
+        <div className="bg-white border border-[#efe2cc] rounded-2xl p-3.5">
+          <p className="text-[11px] font-semibold text-[#8a5e1e]">DP Terkonfirmasi</p>
+          <p className="text-base sm:text-lg font-bold text-[#8a5e1e] mt-0.5 truncate">
+            {formatRupiah(stats.confirmedDp)}
           </p>
         </div>
       </div>
@@ -106,10 +333,10 @@ export default function ReservationsTab({
       <div className="bg-white border border-[#e6dfd3] rounded-2xl p-4 space-y-3">
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
           {[
-            { id: "all", label: `Semua (${counts.all})` },
-            { id: "pending", label: `Menunggu (${counts.pending})` },
-            { id: "confirmed", label: `Terkonfirmasi (${counts.confirmed})` },
-            { id: "cancelled", label: `Dibatalkan (${counts.cancelled})` },
+            { id: "all", label: `Semua (${stats.all})` },
+            { id: "pending", label: `Menunggu (${stats.pending})` },
+            { id: "confirmed", label: `Terkonfirmasi (${stats.confirmed})` },
+            { id: "cancelled", label: `Dibatalkan (${stats.cancelled})` },
           ].map((f) => (
             <button
               key={f.id}
@@ -174,6 +401,9 @@ export default function ReservationsTab({
                   ? "bg-rose-100 text-rose-800"
                   : "bg-amber-100 text-amber-800";
 
+            const reminderSent = Boolean(res.reminderSentAt);
+            const thankYouSent = Boolean(res.thankYouSentAt);
+
             return (
               <div
                 key={res.id}
@@ -188,6 +418,12 @@ export default function ReservationsTab({
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}`}>
                         {getStatusLabel(res.status)}
                       </span>
+                      {res.reservationDate === todayWib &&
+                      res.status !== "cancelled" ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fbf6ee] text-[#8a5e1e] border border-[#e7d6b8]">
+                          HARI-H
+                        </span>
+                      ) : null}
                     </div>
                     <h3 className="text-base font-bold text-[#1a2420] mt-1.5">
                       {res.customerName}
@@ -280,7 +516,7 @@ export default function ReservationsTab({
                   </div>
                 ) : null}
 
-                {/* Action buttons */}
+                {/* Row 1: Validation & CRUD Actions */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#efe9de]">
                   <button
                     type="button"
@@ -299,7 +535,11 @@ export default function ReservationsTab({
                       type="button"
                       disabled={updatingId === res.id}
                       onClick={() =>
-                        void handleStatusChange(res.id, "confirmed", "Pembayaran DP terverifikasi")
+                        void handleStatusChange(
+                          res.id,
+                          "confirmed",
+                          "Pembayaran DP terverifikasi"
+                        )
                       }
                       className="h-9 px-3.5 rounded-xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                     >
@@ -323,15 +563,24 @@ export default function ReservationsTab({
                     </button>
                   ) : null}
 
-                  <a
-                    href={buildAdminReminderWaUrl(res, restaurantName)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-9 px-3.5 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(res)}
+                    className="h-9 px-3 rounded-xl border border-[#dcd4c6] hover:bg-[#f4f1eb] text-[#1a2420] text-xs font-semibold inline-flex items-center gap-1"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Reminder WA
-                  </a>
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={updatingId === res.id}
+                    onClick={() => void handleDelete(res)}
+                    className="h-9 w-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center border border-rose-100 disabled:opacity-50"
+                    aria-label="Hapus reservasi"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
 
                   <a
                     href={`/bukti/${encodeURIComponent(res.code)}`}
@@ -343,11 +592,241 @@ export default function ReservationsTab({
                     Bukti
                   </a>
                 </div>
+
+                {/* Row 2: One-time WA Reminder Hari-H & Ucapan Terima Kasih (auto-disabled once sent) */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={reminderSent || updatingId === res.id}
+                    onClick={() => void handleSendWaAndDisable(res, "reminder")}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                      reminderSent
+                        ? "bg-[#eef2f0] text-[#7a8680] border border-[#dce4e0] cursor-not-allowed"
+                        : "bg-[#16a34a] hover:bg-[#15803d] text-white"
+                    }`}
+                  >
+                    {reminderSent ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Reminder Hari-H Terkirim ({formatDateTimeWib(res.reminderSentAt!)})
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="h-3.5 w-3.5" />
+                        Kirim Reminder Hari-H (WA)
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={thankYouSent || updatingId === res.id}
+                    onClick={() => void handleSendWaAndDisable(res, "thankyou")}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                      thankYouSent
+                        ? "bg-[#eef2f0] text-[#7a8680] border border-[#dce4e0] cursor-not-allowed"
+                        : "bg-[#c48f45] hover:bg-[#a97934] text-white"
+                    }`}
+                  >
+                    {thankYouSent ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Terima Kasih Terkirim ({formatDateTimeWib(res.thankYouSentAt!)})
+                      </>
+                    ) : (
+                      <>
+                        <Heart className="h-3.5 w-3.5" />
+                        Ucapan Terima Kasih (WA)
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* Modal Tambah / Edit Pesanan Manual */}
+      {formOpen ? (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveForm}
+            className="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#e6dfd3]">
+              <h3 className="font-bold text-base text-[#1a2420]">
+                {form.id ? "Edit Detail Reservasi" : "Tambah Reservasi Manual"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFormOpen(false)}
+                className="h-8 w-8 rounded-full bg-[#f4f1eb] flex items-center justify-center"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              {formError ? (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-rose-700 font-medium">
+                  {formError}
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold block mb-1">Nama Pelanggan *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.customerName}
+                    onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">No. HP / WA *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.customerPhone}
+                    onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Tanggal *</label>
+                  <input
+                    type="date"
+                    required
+                    value={form.reservationDate}
+                    onChange={(e) =>
+                      setForm({ ...form, reservationDate: e.target.value })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Kelompok Tempat *</label>
+                  <select
+                    required
+                    value={form.locationId}
+                    onChange={(e) => setForm({ ...form, locationId: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  >
+                    {locations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.totalSeats} kursi)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Jumlah Kursi *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={form.seatCount}
+                    onChange={(e) =>
+                      setForm({ ...form, seatCount: Number(e.target.value) })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Nominal DP (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.dpAmount}
+                    onChange={(e) =>
+                      setForm({ ...form, dpAmount: Number(e.target.value) })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Bank Tujuan</label>
+                  <input
+                    type="text"
+                    value={form.bankTarget}
+                    onChange={(e) => setForm({ ...form, bankTarget: e.target.value })}
+                    placeholder="BCA - 5270881234 / Tunai"
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Status</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as ReservationStatus,
+                      })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                  >
+                    <option value="confirmed">Terkonfirmasi</option>
+                    <option value="pending">Menunggu Validasi</option>
+                    <option value="cancelled">Dibatalkan</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">Nama Pengirim</label>
+                <input
+                  type="text"
+                  value={form.senderName}
+                  onChange={(e) => setForm({ ...form, senderName: e.target.value })}
+                  className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">Catatan Pelanggan</label>
+                <input
+                  type="text"
+                  value={form.customerNote}
+                  onChange={(e) =>
+                    setForm({ ...form, customerNote: e.target.value })
+                  }
+                  className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">Catatan Admin</label>
+                <input
+                  type="text"
+                  value={form.adminNote}
+                  onChange={(e) => setForm({ ...form, adminNote: e.target.value })}
+                  className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="submit"
+                  disabled={savingForm}
+                  className="h-10 px-5 rounded-xl bg-[#0f4c3a] text-white font-semibold disabled:opacity-50"
+                >
+                  {savingForm ? "Menyimpan..." : "Simpan Reservasi"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormOpen(false)}
+                  className="h-10 px-4 rounded-xl bg-[#f4f1eb] text-[#5c6b64] font-semibold"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       {/* Modal Cek Bukti Transfer & Validasi / Batalkan */}
       {proofModal ? (
@@ -380,7 +859,7 @@ export default function ReservationsTab({
                 />
               ) : (
                 <p className="text-sm text-center text-[#5c6b64] py-8">
-                  Tidak ada gambar bukti transfer.
+                  Tidak ada gambar bukti transfer (pesanan input manual).
                 </p>
               )}
 
@@ -414,7 +893,11 @@ export default function ReservationsTab({
                   type="button"
                   disabled={updatingId === proofModal.id}
                   onClick={() =>
-                    void handleStatusChange(proofModal.id, "cancelled", noteDraft || "Pembayaran tidak valid / dibatalkan admin")
+                    void handleStatusChange(
+                      proofModal.id,
+                      "cancelled",
+                      noteDraft || "Pembayaran tidak valid / dibatalkan admin"
+                    )
                   }
                   className="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
@@ -425,7 +908,11 @@ export default function ReservationsTab({
                   type="button"
                   disabled={updatingId === proofModal.id}
                   onClick={() =>
-                    void handleStatusChange(proofModal.id, "confirmed", noteDraft || "Pembayaran DP terverifikasi")
+                    void handleStatusChange(
+                      proofModal.id,
+                      "confirmed",
+                      noteDraft || "Pembayaran DP terverifikasi"
+                    )
                   }
                   className="h-11 rounded-xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >

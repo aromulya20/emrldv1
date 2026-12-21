@@ -10,6 +10,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".pdf": "application/pdf",
 };
 
 export async function GET(
@@ -21,13 +22,15 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  // Strictly block path traversal and unexpected characters
   const safeName = path.basename(filename);
   if (safeName !== filename || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
     return new NextResponse("Invalid filename", { status: 400 });
   }
 
   const ext = path.extname(safeName).toLowerCase();
+  if (ext === ".pdf" && folder !== "promos") {
+    return new NextResponse("Not found", { status: 404 });
+  }
   const contentType = CONTENT_TYPES[ext];
   if (!contentType) {
     return new NextResponse("Unsupported file type", { status: 400 });
@@ -40,6 +43,8 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": contentType,
+        "Content-Disposition": `inline; filename="${safeName}"`,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });

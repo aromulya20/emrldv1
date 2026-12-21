@@ -75,6 +75,7 @@ export interface PromoAsset {
   title: string;
   description: string;
   imageUrl: string;
+  fileType?: "image" | "pdf";
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
@@ -119,6 +120,8 @@ export interface Reservation {
   status: ReservationStatus;
   adminNote: string;
   customerNote: string;
+  reminderSentAt?: string;
+  thankYouSentAt?: string;
   createdAt: string;
   updatedAt: string;
 }

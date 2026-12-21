@@ -11,6 +11,7 @@ import {
   Clock,
   Coffee,
   Copy,
+  FileText,
   ImagePlus,
   Loader2,
   Lock,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
 import { parseJsonSafe, uploadImageToServer } from "@/lib/image-client";
+import { isPdfAsset } from "@/lib/security";
 import { formatTanggalId, formatTanggalPendek } from "@/lib/time";
 import type {
   BankAccount,
@@ -36,6 +38,7 @@ import type {
   Reservation,
   SeatLock,
 } from "@/lib/types";
+import SiteFooter from "@/components/SiteFooter";
 import ClosedScreen from "./ClosedScreen";
 import PromoGalleryModal from "./PromoGalleryModal";
 import ReceiptView from "./ReceiptView";
@@ -101,8 +104,10 @@ export default function ReservationFlow({
   todayWib,
 }: ReservationFlowProps) {
   const router = useRouter();
-  const { settings, operational, bankAccounts, promoAssets, menuItems } =
-    initialData;
+  const { settings, bankAccounts, promoAssets, menuItems } = initialData;
+  const [operational, setOperational] = useState<OperationalStatus>(
+    initialData.operational
+  );
 
   const [step, setStep] = useState<Step>(1);
   const [sessionToken, setSessionToken] = useState("");
@@ -173,6 +178,26 @@ export default function ReservationFlow({
     const tok = getOrCreateSessionToken();
     fallbackSessionRef.current = tok;
     setSessionToken(tok);
+  }, []);
+
+  // Re-check operational hours every 30s so customers leaving page open past 22:00 WIB are blocked immediately
+  useEffect(() => {
+    const checkOp = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/bootstrap", { cache: "no-store" });
+        const { data } = await parseJsonSafe<{ operational?: OperationalStatus }>(
+          res
+        );
+        if (data?.operational) {
+          setOperational(data.operational);
+        }
+      } catch {
+        // Ignore transient network hiccup
+      }
+    };
+    const timer = setInterval(() => void checkOp(), 30000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -786,36 +811,49 @@ export default function ReservationFlow({
                 </div>
 
                 <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-                  {promoAssets.map((asset) => (
-                    <button
-                      key={asset.id}
-                      type="button"
-                      onClick={() => setShowPromoModal(asset.kind)}
-                      className="w-64 shrink-0 text-left bg-white border border-[#e6dfd3] rounded-2xl overflow-hidden shadow-xs active:scale-[0.99] transition"
-                    >
-                      <img
-                        src={asset.imageUrl}
-                        alt={asset.title}
-                        className="w-full h-36 object-cover bg-[#efe9de]"
-                      />
-                      <div className="p-3">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8a5e1e]">
-                          {asset.kind === "discount_poster" ? (
-                            <>
-                              <Tag className="h-3 w-3" /> Poster Diskon
-                            </>
-                          ) : (
-                            <>
-                              <BookOpen className="h-3 w-3" /> Buku Menu
-                            </>
-                          )}
-                        </span>
-                        <p className="text-xs font-semibold text-[#1a2420] mt-1 line-clamp-2">
-                          {asset.title}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                  {promoAssets.map((asset) => {
+                    const pdf = isPdfAsset(asset);
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() => setShowPromoModal(asset.kind)}
+                        className="w-64 shrink-0 text-left bg-white border border-[#e6dfd3] rounded-2xl overflow-hidden shadow-xs active:scale-[0.99] transition"
+                      >
+                        {pdf ? (
+                          <div className="w-full h-36 bg-[#0f4c3a] text-white flex flex-col items-center justify-center gap-2">
+                            <FileText className="h-10 w-10 text-[#f3cf92]" />
+                            <span className="rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold">
+                              Buka Dokumen PDF
+                            </span>
+                          </div>
+                        ) : (
+                          <img
+                            src={asset.imageUrl}
+                            alt={asset.title}
+                            className="w-full h-36 object-cover bg-[#efe9de]"
+                          />
+                        )}
+                        <div className="p-3">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8a5e1e]">
+                            {asset.kind === "discount_poster" ? (
+                              <>
+                                <Tag className="h-3 w-3" /> Poster Diskon
+                              </>
+                            ) : (
+                              <>
+                                <BookOpen className="h-3 w-3" /> Buku Menu{" "}
+                                {pdf ? "(PDF)" : ""}
+                              </>
+                            )}
+                          </span>
+                          <p className="text-xs font-semibold text-[#1a2420] mt-1 line-clamp-2">
+                            {asset.title}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             ) : null}
@@ -1492,6 +1530,8 @@ export default function ReservationFlow({
             </div>
           </div>
         ) : null}
+
+        <SiteFooter restaurantName={settings.restaurantName} />
       </main>
 
       {/* ==================== STICKY BOTTOM CTA BAR ==================== */}

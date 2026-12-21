@@ -82,30 +82,44 @@ export function buildAdminReminderWaUrl(
   restaurantName: string
 ): string {
   const target = normalizePhoneToWa(reservation.customerPhone);
-  const statusText =
-    reservation.status === "confirmed"
-      ? "sudah TERKONFIRMASI"
-      : reservation.status === "cancelled"
-        ? "telah DIBATALKAN"
-        : "sedang MENUNGGU VALIDASI pembayaran";
-
   const lines = [
     `Halo Kak *${reservation.customerName}*,`,
-    `Ini pengingat reservasi dari *${restaurantName}*`,
+    `Kami dari *${restaurantName}* ingin mengingatkan bahwa *HARI INI* adalah jadwal reservasi Kakak 🎉`,
     ``,
     `Kode Booking: *${reservation.code}*`,
     `Tanggal: ${formatTanggalId(reservation.reservationDate)}`,
     `Area: ${reservation.locationName}`,
     `Jumlah Kursi: ${reservation.seatCount} orang`,
-    `Status: Reservasi Kakak ${statusText}.`,
+    `Status: *${getStatusLabel(reservation.status)}*`,
+    ``,
+    `Kami sudah menyiapkan meja & pesanan terbaik untuk Kakak. Mohon hadir tepat waktu ya. Jika ada perubahan, silakan balas pesan ini.`,
+    ``,
+    `Sampai jumpa di *${restaurantName}*!`,
+  ];
+
+  return `https://wa.me/${target}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+export function buildAdminThankYouWaUrl(
+  reservation: Reservation,
+  restaurantName: string
+): string {
+  const target = normalizePhoneToWa(reservation.customerPhone);
+  const lines = [
+    `Halo Kak *${reservation.customerName}*,`,
+    `Terima kasih banyak telah melakukan reservasi di *${restaurantName}* 🙏✨`,
+    ``,
+    `Kode Booking: *${reservation.code}*`,
+    `Tanggal: ${formatTanggalId(reservation.reservationDate)}`,
+    `Area: ${reservation.locationName} (${reservation.seatCount} kursi)`,
+    `DP Tercatat: ${formatRupiah(reservation.dpAmount)}`,
+    `Status: *${getStatusLabel(reservation.status)}*`,
     ``,
     reservation.status === "confirmed"
-      ? `Kami menantikan kehadiran Kakak! Mohon hadir tepat waktu ya.`
-      : reservation.status === "pending"
-        ? `Tim kami sedang mengecek bukti transfer DP sebesar ${formatRupiah(reservation.dpAmount)}. Bila ada pertanyaan silakan balas pesan ini.`
-        : `Jika ada kekeliruan atau ingin melakukan pemesanan ulang, silakan hubungi kami.`,
+      ? `Reservasi Kakak sudah kami konfirmasi. Kami sangat menantikan kehadiran Kakak!`
+      : `Pesanan Kakak sedang kami proses & verifikasi. Mohon ditunggu ya Kak.`,
     ``,
-    `Terima kasih — *${restaurantName}*`,
+    `Salam hangat, *${restaurantName}*`,
   ];
 
   return `https://wa.me/${target}?text=${encodeURIComponent(lines.join("\n"))}`;

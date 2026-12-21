@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { runSpreadsheetBackup } from "@/lib/backup";
+import { getWibParts } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,8 @@ function isAuthorized(request: Request): boolean {
 }
 
 /**
- * Scheduled backup route executed daily at 22:00 WIB (Asia/Jakarta).
- * Configured via `vercel.json` using a path schedule target and protected by `CRON_SECRET`.
+ * Scheduled backup route executed TWICE DAILY at 12:00 WIB & 22:00 WIB (Asia/Jakarta).
+ * Configured via `vercel.json` using path schedule targets and protected by `CRON_SECRET`.
  */
 export async function POST(request: Request) {
   if (!isAuthorized(request)) {
@@ -25,21 +26,31 @@ export async function POST(request: Request) {
   }
 
   let executionId = "";
+  let slotLabel = "";
   try {
     const body = (await request.json().catch(() => null)) as {
       executionId?: string;
+      name?: string;
     } | null;
     if (body && typeof body.executionId === "string") {
       executionId = body.executionId;
     }
+    if (body?.name === "daily-backup-noon") slotLabel = "12:00 WIB";
+    else if (body?.name === "daily-backup-night") slotLabel = "22:00 WIB";
   } catch {
     executionId = "";
   }
 
+  if (!slotLabel) {
+    const { hour } = getWibParts();
+    slotLabel = hour >= 18 || hour < 5 ? "22:00 WIB" : "12:00 WIB";
+  }
+
   const log = await runSpreadsheetBackup({
     trigger: "scheduled",
-    executionId,
+    executionId: executionId || undefined,
+    slotLabel,
   });
 
-  return NextResponse.json({ ok: true, log });
+  return NextResponse.json({ ok: true, slot: slotLabel, log });
 }

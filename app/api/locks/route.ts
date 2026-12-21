@@ -3,8 +3,11 @@ import { z } from "zod";
 import {
   acquireSeatLock,
   getActiveLockByToken,
+  readDb,
   releaseSeatLock,
 } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getOperationalStatus } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +34,22 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`lock:${ip}`, 25, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Mohon tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   try {
+    const db = await readDb();
+    const op = getOperationalStatus(db.settings);
+    if (!op.isOpen) {
+      return NextResponse.json({ error: op.message }, { status: 403 });
+    }
+
     const body = await req.json();
     const parsed = lockSchema.safeParse(body);
     if (!parsed.success) {

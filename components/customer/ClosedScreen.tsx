@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Moon, Search } from "lucide-react";
 import type { OperationalStatus } from "@/lib/types";
+import SiteFooter from "@/components/SiteFooter";
 
 interface ClosedScreenProps {
   restaurantName: string;
@@ -98,6 +99,7 @@ export default function ClosedScreen({
           </div>
         </div>
       </div>
+      <SiteFooter restaurantName={restaurantName} compact />
     </main>
   );
 }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasCurrentAdminPermission } from "@/lib/auth";
-import { saveUploadedImage, type UploadFolder } from "@/lib/storage";
+import { readDb } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { saveUploadedFile, type UploadFolder } from "@/lib/storage";
+import { getOperationalStatus } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +15,15 @@ const ALLOWED_FOLDERS = new Set<UploadFolder>([
 ]);
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`upload:${ip}`, 30, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak unggahan dalam waktu singkat. Coba lagi nanti." },
+      { status: 429 }
+    );
+  }
+
   try {
     const formData = await req.formData();
     const file = formData.get("file");
@@ -24,8 +36,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Only authorized admins can upload location, menu, or promo images
-    if (folderRaw !== "proofs") {
+    if (folderRaw === "proofs") {
+      const db = await readDb();
+      const op = getOperationalStatus(db.settings);
+      if (!op.isOpen) {
+        return NextResponse.json({ error: op.message }, { status: 403 });
+      }
+    } else {
       const neededPerm = folderRaw === "locations" ? "locations" : "menu";
       const { user, allowed } = await hasCurrentAdminPermission(neededPerm);
       if (!user) {
@@ -33,7 +50,7 @@ export async function POST(req: NextRequest) {
       }
       if (!allowed) {
         return NextResponse.json(
-          { error: "Anda tidak memiliki izin mengunggah gambar ke folder ini." },
+          { error: "Anda tidak memiliki izin mengunggah file ke folder ini." },
           { status: 403 }
         );
       }
@@ -41,13 +58,13 @@ export async function POST(req: NextRequest) {
 
     if (!(file instanceof File)) {
       return NextResponse.json(
-        { error: "File gambar tidak ditemukan." },
+        { error: "File tidak ditemukan." },
         { status: 400 }
       );
     }
 
-    const url = await saveUploadedImage(file, folderRaw);
-    return NextResponse.json({ url });
+    const saved = await saveUploadedFile(file, folderRaw);
+    return NextResponse.json(saved);
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Gagal mengunggah file.";

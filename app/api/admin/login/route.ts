@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { setAdminSessionCookie } from "@/lib/auth";
 import { authenticateAdminUser } from "@/lib/db/admin-users";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`login:${ip}`, 12, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak percobaan login. Silakan coba lagi dalam ${rl.retryAfterSec} detik.`,
+      },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = (await req.json()) as {
       username?: string;
