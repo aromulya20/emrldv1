@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { getCurrentAdminUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
+import { listAdminUsers } from "@/lib/db/admin-users";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
 import { isBlobConfigured, getBlobEnvKeyNames } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
@@ -15,12 +16,15 @@ export const metadata: Metadata = {
 };
 
 export default async function HiddenAdminPage() {
-  const authed = await isAdminAuthenticated();
-  if (!authed) {
+  const currentUser = await getCurrentAdminUser();
+  if (!currentUser) {
     return <AdminLoginForm />;
   }
 
-  const db = await readDb();
+  const [db, adminUsers] = await Promise.all([
+    readDb(),
+    currentUser.role === "master" ? listAdminUsers() : Promise.resolve([]),
+  ]);
   const nowMs = Date.now();
   const activeLocks = db.seatLocks.filter(
     (l) => new Date(l.expiresAt).getTime() > nowMs
@@ -33,6 +37,8 @@ export default async function HiddenAdminPage() {
   return (
     <AdminDashboard
       initialData={{
+        currentUser,
+        adminUsers,
         settings: db.settings,
         operational: getOperationalStatus(db.settings),
         todayWib: getTodayWib(),

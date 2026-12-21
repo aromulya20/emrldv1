@@ -2,6 +2,28 @@ export type OperationalMode = "auto" | "force_open" | "force_closed";
 export type MenuCategory = "makanan" | "minuman";
 export type PromoAssetKind = "menu_book" | "discount_poster";
 export type ReservationStatus = "pending" | "confirmed" | "cancelled";
+export type AdminRole = "master" | "admin";
+export type AdminPermission =
+  | "reservations"
+  | "kitchen"
+  | "locations"
+  | "menu"
+  | "backup";
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  fullName: string;
+  role: AdminRole;
+  permissions: AdminPermission[];
+  passwordHash: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt?: string;
+}
+
+export type PublicAdminUser = Omit<AdminUser, "passwordHash">;
 
 export interface RestaurantSettings {
   restaurantName: string;
@@ -121,6 +143,7 @@ export interface LocalDbSchema {
   seatLocks: SeatLock[];
   reservations: Reservation[];
   backupLogs: BackupLog[];
+  adminUsers?: AdminUser[];
 }
 
 export interface DateQuotaSummary {

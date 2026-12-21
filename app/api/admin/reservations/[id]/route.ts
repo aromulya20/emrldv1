@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCurrentAdminPermission } from "@/lib/auth";
 import { updateReservationStatus } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,15 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  if (!(await isAdminAuthenticated())) {
+  const { user, allowed } = await hasCurrentAdminPermission("reservations");
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin Validasi Pesanan." },
+      { status: 403 }
+    );
   }
 
   try {

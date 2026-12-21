@@ -1,5 +1,8 @@
 import crypto from "crypto";
 import { cookies, headers } from "next/headers";
+import { getActiveAdminUserById } from "./db/admin-users";
+import { hasAdminPermission, isMasterAdmin } from "./permissions";
+import type { AdminPermission, AdminRole, PublicAdminUser } from "./types";
 
 export const ADMIN_COOKIE_NAME = "emr_admin_sess";
 const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
@@ -11,29 +14,15 @@ function getSecret(): string {
   );
 }
 
-export function verifyAdminCredentials(
-  username: string,
-  password: string
-): boolean {
-  const expectedUser = (process.env.ADMIN_USERNAME || "admin").trim();
-  const expectedPass = (process.env.ADMIN_PASSWORD || "emerald-admin-2026").trim();
-
-  const uA = Buffer.from(username);
-  const uB = Buffer.from(expectedUser);
-  const pA = Buffer.from(password);
-  const pB = Buffer.from(expectedPass);
-
-  const userOk = uA.length === uB.length && crypto.timingSafeEqual(uA, uB);
-  const passOk = pA.length === pB.length && crypto.timingSafeEqual(pA, pB);
-
-  return userOk && passOk;
-}
-
-export function createAdminSessionToken(username: string): string {
+export function createAdminSessionToken(user: {
+  id: string;
+  username: string;
+  role: AdminRole;
+}): string {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-  const payload = Buffer.from(JSON.stringify({ u: username, exp })).toString(
-    "base64url"
-  );
+  const payload = Buffer.from(
+    JSON.stringify({ id: user.id, u: user.username, r: user.role, exp })
+  ).toString("base64url");
   const sig = crypto
     .createHmac("sha256", getSecret())
     .update(payload)
@@ -43,7 +32,7 @@ export function createAdminSessionToken(username: string): string {
 
 export function verifyAdminSessionToken(
   token: string | undefined | null
-): { username: string } | null {
+): { id: string; username: string; role: AdminRole } | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -62,26 +51,53 @@ export function verifyAdminSessionToken(
   try {
     const decoded = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { u?: string; exp?: number };
+    ) as { id?: string; u?: string; r?: AdminRole; exp?: number };
     if (!decoded.u || !decoded.exp) return null;
     if (decoded.exp < Math.floor(Date.now() / 1000)) return null;
-    return { username: decoded.u };
+    return {
+      id: decoded.id || "usr-master-default",
+      username: decoded.u,
+      role: decoded.r === "admin" ? "admin" : "master",
+    };
   } catch {
     return null;
   }
 }
 
-export async function isAdminAuthenticated(): Promise<boolean> {
+export async function getCurrentAdminUser(): Promise<PublicAdminUser | null> {
   const store = await cookies();
   const token = store.get(ADMIN_COOKIE_NAME)?.value;
-  return Boolean(verifyAdminSessionToken(token));
+  const session = verifyAdminSessionToken(token);
+  if (!session) return null;
+  return getActiveAdminUserById(session.id);
 }
 
-export async function setAdminSessionCookie(username: string): Promise<void> {
+export async function isAdminAuthenticated(): Promise<boolean> {
+  return Boolean(await getCurrentAdminUser());
+}
+
+export async function hasCurrentAdminPermission(
+  permission: AdminPermission
+): Promise<{ user: PublicAdminUser | null; allowed: boolean }> {
+  const user = await getCurrentAdminUser();
+  if (!user) return { user: null, allowed: false };
+  return { user, allowed: hasAdminPermission(user, permission) };
+}
+
+export async function getCurrentMasterAdmin(): Promise<PublicAdminUser | null> {
+  const user = await getCurrentAdminUser();
+  return isMasterAdmin(user) ? user : null;
+}
+
+export async function setAdminSessionCookie(user: {
+  id: string;
+  username: string;
+  role: AdminRole;
+}): Promise<void> {
   const [store, hdrs] = await Promise.all([cookies(), headers()]);
   const proto = hdrs.get("x-forwarded-proto") || "";
   const isHttps = proto === "https" || Boolean(process.env.VERCEL);
-  const token = createAdminSessionToken(username);
+  const token = createAdminSessionToken(user);
   store.set(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",

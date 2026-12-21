@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCurrentAdminPermission } from "@/lib/auth";
 import { buildReservationsCsv } from "@/lib/backup";
 import { readDb } from "@/lib/db";
 import { getTodayWib } from "@/lib/time";
@@ -7,8 +7,15 @@ import { getTodayWib } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  if (!(await isAdminAuthenticated())) {
+  const { user, allowed } = await hasCurrentAdminPermission("backup");
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin Backup & Pengaturan." },
+      { status: 403 }
+    );
   }
 
   const dateFilter = req.nextUrl.searchParams.get("date");

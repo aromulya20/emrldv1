@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { getCurrentAdminUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
+import { listAdminUsers } from "@/lib/db/admin-users";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
 import { getBlobEnvKeyNames, isBlobConfigured } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
@@ -8,12 +9,16 @@ import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!(await isAdminAuthenticated())) {
+  const currentUser = await getCurrentAdminUser();
+  if (!currentUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const db = await readDb();
+    const [db, adminUsers] = await Promise.all([
+      readDb(),
+      currentUser.role === "master" ? listAdminUsers() : Promise.resolve([]),
+    ]);
     const nowMs = Date.now();
     const activeLocks = db.seatLocks.filter(
       (l) => new Date(l.expiresAt).getTime() > nowMs
@@ -24,6 +29,8 @@ export async function GET() {
     );
 
     return NextResponse.json({
+      currentUser,
+      adminUsers,
       settings: db.settings,
       operational: getOperationalStatus(db.settings),
       todayWib: getTodayWib(),

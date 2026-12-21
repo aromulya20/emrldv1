@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCurrentAdminPermission } from "@/lib/auth";
 import { deleteMenuItem, upsertMenuItem } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,15 @@ const menuSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  if (!(await isAdminAuthenticated())) {
+  const { user, allowed } = await hasCurrentAdminPermission("menu");
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin Menu & Poster." },
+      { status: 403 }
+    );
   }
   try {
     const body = await req.json();
@@ -40,8 +47,15 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await isAdminAuthenticated())) {
+  const { user, allowed } = await hasCurrentAdminPermission("menu");
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin Menu & Poster." },
+      { status: 403 }
+    );
   }
   const id = req.nextUrl.searchParams.get("id");
   if (!id) {

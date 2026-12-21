@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCurrentAdminPermission } from "@/lib/auth";
 import { saveUploadedImage, type UploadFolder } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +24,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Only admin can upload location, menu, or promo images
+    // Only authorized admins can upload location, menu, or promo images
     if (folderRaw !== "proofs") {
-      const authed = await isAdminAuthenticated();
-      if (!authed) {
+      const neededPerm = folderRaw === "locations" ? "locations" : "menu";
+      const { user, allowed } = await hasCurrentAdminPermission(neededPerm);
+      if (!user) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "Anda tidak memiliki izin mengunggah gambar ke folder ini." },
+          { status: 403 }
+        );
       }
     }
 

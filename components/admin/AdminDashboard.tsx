@@ -11,17 +11,26 @@ import {
   LogOut,
   MapPin,
   RefreshCw,
+  ShieldCheck,
   X,
 } from "lucide-react";
+import { hasAdminPermission, isMasterAdmin } from "@/lib/permissions";
 import { formatTanggalId } from "@/lib/time";
 import BackupSettingsTab from "./BackupSettingsTab";
 import KitchenSummaryTab from "./KitchenSummaryTab";
 import LocationsTab from "./LocationsTab";
+import MasterAccessTab from "./MasterAccessTab";
 import MenuPromoTab from "./MenuPromoTab";
 import ReservationsTab from "./ReservationsTab";
 import type { AdminOverviewData } from "./types";
 
-type AdminTab = "reservations" | "kitchen" | "locations" | "menu" | "backup";
+type AdminTab =
+  | "reservations"
+  | "kitchen"
+  | "locations"
+  | "menu"
+  | "backup"
+  | "access";
 
 export default function AdminDashboard({
   initialData,
@@ -30,10 +39,86 @@ export default function AdminDashboard({
 }) {
   const router = useRouter();
   const [data, setData] = useState<AdminOverviewData>(initialData);
-  const [tab, setTab] = useState<AdminTab>("reservations");
   const [refreshing, setRefreshing] = useState(false);
   const [showLocksModal, setShowLocksModal] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const pendingCount = data.reservations.filter(
+    (r) => r.status === "pending"
+  ).length;
+
+  const navItems = useMemo(() => {
+    const items: {
+      id: AdminTab;
+      label: string;
+      short: string;
+      icon: typeof ClipboardCheck;
+      badge?: number;
+    }[] = [];
+
+    if (hasAdminPermission(data.currentUser, "reservations")) {
+      items.push({
+        id: "reservations",
+        label: "Validasi Pesanan",
+        short: "Pesanan",
+        icon: ClipboardCheck,
+        badge: pendingCount || undefined,
+      });
+    }
+    if (hasAdminPermission(data.currentUser, "kitchen")) {
+      items.push({
+        id: "kitchen",
+        label: "Ringkasan Besok",
+        short: "Dapur",
+        icon: ChefHat,
+      });
+    }
+    if (hasAdminPermission(data.currentUser, "locations")) {
+      items.push({
+        id: "locations",
+        label: "Kelompok Tempat",
+        short: "Tempat",
+        icon: MapPin,
+      });
+    }
+    if (hasAdminPermission(data.currentUser, "menu")) {
+      items.push({
+        id: "menu",
+        label: "Menu & Poster",
+        short: "Menu",
+        icon: BookOpen,
+      });
+    }
+    if (hasAdminPermission(data.currentUser, "backup")) {
+      items.push({
+        id: "backup",
+        label: "Backup & Atur",
+        short: "Backup",
+        icon: DatabaseBackup,
+      });
+    }
+    if (isMasterAdmin(data.currentUser)) {
+      items.push({
+        id: "access",
+        label: "Master Akses",
+        short: "Akses",
+        icon: ShieldCheck,
+      });
+    }
+
+    return items;
+  }, [data.currentUser, pendingCount]);
+
+  const [tab, setTab] = useState<AdminTab>(
+    () => navItems[0]?.id ?? "reservations"
+  );
+
+  // If permissions were updated live and current tab is no longer allowed, switch cleanly
+  useEffect(() => {
+    if (navItems.length > 0 && !navItems.some((item) => item.id === tab)) {
+      setTab(navItems[0].id);
+    }
+  }, [navItems, tab]);
 
   const refresh = useCallback(
     async (silent = false) => {
@@ -75,9 +160,7 @@ export default function AdminDashboard({
 
   const liveActiveLocks = useMemo(
     () =>
-      data.activeLocks.filter(
-        (l) => new Date(l.expiresAt).getTime() > nowMs
-      ),
+      data.activeLocks.filter((l) => new Date(l.expiresAt).getTime() > nowMs),
     [data.activeLocks, nowMs]
   );
 
@@ -97,50 +180,6 @@ export default function AdminDashboard({
     router.refresh();
   };
 
-  const pendingCount = data.reservations.filter(
-    (r) => r.status === "pending"
-  ).length;
-
-  const navItems: {
-    id: AdminTab;
-    label: string;
-    short: string;
-    icon: typeof ClipboardCheck;
-    badge?: number;
-  }[] = [
-    {
-      id: "reservations",
-      label: "Validasi Pesanan",
-      short: "Pesanan",
-      icon: ClipboardCheck,
-      badge: pendingCount || undefined,
-    },
-    {
-      id: "kitchen",
-      label: "Ringkasan Besok",
-      short: "Dapur",
-      icon: ChefHat,
-    },
-    {
-      id: "locations",
-      label: "Kelompok Tempat",
-      short: "Tempat",
-      icon: MapPin,
-    },
-    {
-      id: "menu",
-      label: "Menu & Poster",
-      short: "Menu",
-      icon: BookOpen,
-    },
-    {
-      id: "backup",
-      label: "Backup & Atur",
-      short: "Backup",
-      icon: DatabaseBackup,
-    },
-  ];
-
   const formatRemaining = (expiresAt: string) => {
     const sec = Math.max(
       0,
@@ -157,11 +196,19 @@ export default function AdminDashboard({
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[#0f4c3a] text-white shrink-0 sticky top-0 h-dvh no-print">
         <div className="p-5 border-b border-white/10">
           <p className="text-[10px] uppercase tracking-[0.2em] text-[#f3cf92] font-bold">
-            Panel Admin
+            {data.currentUser.role === "master"
+              ? "Master Admin"
+              : "Panel Admin"}
           </p>
           <h1 className="font-serif text-xl font-bold mt-0.5 truncate">
             {data.settings.restaurantName}
           </h1>
+          <p className="text-[11px] text-[#e1ece7] mt-1 truncate">
+            {data.currentUser.fullName}{" "}
+            <span className="text-[#b8d2c7] font-mono">
+              (@{data.currentUser.username})
+            </span>
+          </p>
           <p className="text-[11px] text-[#c7dcd3] mt-1 inline-flex items-center gap-1">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -173,7 +220,7 @@ export default function AdminDashboard({
           </p>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -233,16 +280,16 @@ export default function AdminDashboard({
       <header className="lg:hidden sticky top-0 z-30 bg-[#0f4c3a] text-white px-4 h-14 flex items-center justify-between no-print">
         <div className="min-w-0">
           <h1 className="font-serif text-base font-bold truncate">
-            {data.settings.restaurantName} · Admin
+            {data.settings.restaurantName} ·{" "}
+            {data.currentUser.role === "master" ? "Master" : "Admin"}
           </h1>
           <button
             type="button"
             onClick={() => setShowLocksModal(true)}
             className="text-[10px] text-[#c7dcd3] underline-offset-2 hover:underline"
           >
-            {data.operational.isOpen ? "Buka" : "Tutup"} ·{" "}
-            {data.operational.currentTimeWib} WIB · {liveLockedSeatsTotal} kursi
-            dikunci ({liveActiveLocks.length} sesi)
+            @{data.currentUser.username} · {liveLockedSeatsTotal} kursi dikunci (
+            {liveActiveLocks.length} sesi)
           </button>
         </div>
         <div className="flex items-center gap-1.5">
@@ -305,7 +352,15 @@ export default function AdminDashboard({
           </button>
         </div>
 
-        {tab === "reservations" ? (
+        {navItems.length === 0 ? (
+          <div className="bg-white border border-[#e6dfd3] rounded-2xl p-8 text-center text-sm text-[#5c6b64]">
+            Akun Anda belum memiliki hak akses menu apa pun. Silakan hubungi{" "}
+            <strong>Master Admin</strong>.
+          </div>
+        ) : null}
+
+        {tab === "reservations" &&
+        hasAdminPermission(data.currentUser, "reservations") ? (
           <ReservationsTab
             reservations={data.reservations}
             restaurantName={data.settings.restaurantName}
@@ -313,7 +368,7 @@ export default function AdminDashboard({
           />
         ) : null}
 
-        {tab === "kitchen" ? (
+        {tab === "kitchen" && hasAdminPermission(data.currentUser, "kitchen") ? (
           <KitchenSummaryTab
             reservations={data.reservations}
             todayWib={data.todayWib}
@@ -321,14 +376,15 @@ export default function AdminDashboard({
           />
         ) : null}
 
-        {tab === "locations" ? (
+        {tab === "locations" &&
+        hasAdminPermission(data.currentUser, "locations") ? (
           <LocationsTab
             locations={data.locations}
             onRefresh={() => refresh(false)}
           />
         ) : null}
 
-        {tab === "menu" ? (
+        {tab === "menu" && hasAdminPermission(data.currentUser, "menu") ? (
           <MenuPromoTab
             menuItems={data.menuItems}
             promoAssets={data.promoAssets}
@@ -336,13 +392,21 @@ export default function AdminDashboard({
           />
         ) : null}
 
-        {tab === "backup" ? (
+        {tab === "backup" && hasAdminPermission(data.currentUser, "backup") ? (
           <BackupSettingsTab
             settings={data.settings}
             operational={data.operational}
             storageMode={data.storageMode}
             bankAccounts={data.bankAccounts}
             backupLogs={data.backupLogs}
+            onRefresh={() => refresh(false)}
+          />
+        ) : null}
+
+        {tab === "access" && isMasterAdmin(data.currentUser) ? (
+          <MasterAccessTab
+            currentUser={data.currentUser}
+            adminUsers={data.adminUsers}
             onRefresh={() => refresh(false)}
           />
         ) : null}
@@ -405,32 +469,34 @@ export default function AdminDashboard({
       ) : null}
 
       {/* Mobile Bottom Nav */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e6dfd3] pb-safe no-print">
-        <div className="grid grid-cols-5 px-1 pt-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`relative flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold ${
-                  active ? "text-[#0f4c3a]" : "text-[#7a8680]"
-                }`}
-              >
-                <Icon className="h-5 w-5 mb-0.5" />
-                <span>{item.short}</span>
-                {item.badge ? (
-                  <span className="absolute top-0.5 right-3 h-4 min-w-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
-                    {item.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {navItems.length > 0 ? (
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e6dfd3] pb-safe no-print">
+          <div className="flex overflow-x-auto no-scrollbar px-1 pt-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`relative flex-1 min-w-[60px] flex flex-col items-center justify-center py-1.5 text-[10px] font-semibold ${
+                    active ? "text-[#0f4c3a]" : "text-[#7a8680]"
+                  }`}
+                >
+                  <Icon className="h-5 w-5 mb-0.5" />
+                  <span className="truncate">{item.short}</span>
+                  {item.badge ? (
+                    <span className="absolute top-0.5 right-2 h-4 min-w-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
     </div>
   );
 }

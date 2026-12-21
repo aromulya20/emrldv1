@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCurrentAdminPermission } from "@/lib/auth";
 import { runSpreadsheetBackup } from "@/lib/backup";
 
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  if (!(await isAdminAuthenticated())) {
+  const { user, allowed } = await hasCurrentAdminPermission("backup");
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin Backup & Pengaturan." },
+      { status: 403 }
+    );
   }
 
   try {

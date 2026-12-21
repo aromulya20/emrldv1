@@ -5,12 +5,15 @@ import type {
   MenuItem,
   OperationalStatus,
   PromoAsset,
+  PublicAdminUser,
   Reservation,
   RestaurantSettings,
   SeatLock,
 } from "@/lib/types";
 
 export interface AdminOverviewData {
+  currentUser: PublicAdminUser;
+  adminUsers: PublicAdminUser[];
   settings: RestaurantSettings;
   operational: OperationalStatus;
   todayWib: string;
