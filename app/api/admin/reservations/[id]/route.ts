@@ -18,6 +18,15 @@ const patchSchema = z.object({
   reservationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   locationId: z.string().min(1).optional(),
   seatCount: z.number().int().min(1).max(200).optional(),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().min(1),
+        quantity: z.number().int().min(1).max(200),
+        notes: z.string().max(120).optional(),
+      })
+    )
+    .optional(),
   dpAmount: z.number().min(0).optional(),
   bankTarget: z.string().trim().max(100).optional(),
   senderName: z.string().trim().max(80).optional(),
@@ -67,6 +76,7 @@ export async function PATCH(
       parsed.data.reservationDate !== undefined ||
       parsed.data.locationId !== undefined ||
       parsed.data.seatCount !== undefined ||
+      parsed.data.items !== undefined ||
       parsed.data.dpAmount !== undefined ||
       parsed.data.bankTarget !== undefined ||
       parsed.data.senderName !== undefined ||

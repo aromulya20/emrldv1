@@ -11,6 +11,15 @@ const manualSchema = z.object({
   reservationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid."),
   locationId: z.string().min(1, "Pilih lokasi."),
   seatCount: z.number().int().min(1).max(200),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().min(1),
+        quantity: z.number().int().min(1).max(200),
+        notes: z.string().max(120).optional(),
+      })
+    )
+    .optional(),
   dpAmount: z.number().min(0),
   bankTarget: z.string().trim().max(100).default(""),
   senderName: z.string().trim().max(80).default(""),

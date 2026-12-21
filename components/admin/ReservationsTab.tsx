@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Eye,
   Heart,
+  Minus,
   Pencil,
   Plus,
   Search,
@@ -27,7 +28,10 @@ import { formatDateTimeWib, formatTanggalId } from "@/lib/time";
 import type {
   BankAccount,
   LocationGroup,
+  MenuCategory,
+  MenuItem,
   Reservation,
+  ReservationMenuItem,
   ReservationStatus,
 } from "@/lib/types";
 
@@ -35,6 +39,7 @@ interface ReservationsTabProps {
   reservations: Reservation[];
   locations: LocationGroup[];
   bankAccounts: BankAccount[];
+  menuItems: MenuItem[];
   todayWib: string;
   restaurantName: string;
   onRefresh: () => Promise<void>;
@@ -59,6 +64,7 @@ export default function ReservationsTab({
   reservations,
   locations,
   bankAccounts,
+  menuItems,
   todayWib,
   restaurantName,
   onRefresh,
@@ -70,10 +76,18 @@ export default function ReservationsTab({
   const [noteDraft, setNoteDraft] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Create / Edit CRUD modal state
+  // Create / Edit CRUD modal state (including Menu Editing!)
   const [formOpen, setFormOpen] = useState(false);
   const [savingForm, setSavingForm] = useState(false);
   const [formError, setFormError] = useState("");
+  const [menuTabDraft, setMenuTabDraft] = useState<MenuCategory>("makanan");
+  const [menuSearchDraft, setMenuSearchDraft] = useState("");
+  const [legacyMenuItems, setLegacyMenuItems] = useState<ReservationMenuItem[]>(
+    []
+  );
+  const [menuDraft, setMenuDraft] = useState<
+    Record<string, { quantity: number; notes: string }>
+  >({});
   const [form, setForm] = useState<ReservationFormState>({
     id: "",
     customerName: "",
@@ -90,6 +104,58 @@ export default function ReservationsTab({
     customerNote: "",
     adminNote: "",
   });
+
+  // Combined catalog for menu editing (active catalog + any legacy item already in the order)
+  const editableMenuCatalog = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; category: MenuCategory; name: string; price: number; isLegacy?: boolean }
+    >();
+    for (const m of menuItems) {
+      map.set(m.id, {
+        id: m.id,
+        category: m.category,
+        name: m.name,
+        price: m.price,
+      });
+    }
+    for (const old of legacyMenuItems) {
+      if (!map.has(old.menuItemId)) {
+        map.set(old.menuItemId, {
+          id: old.menuItemId,
+          category: old.category,
+          name: old.name,
+          price: old.price,
+          isLegacy: true,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [menuItems, legacyMenuItems]);
+
+  const draftSubtotal = useMemo(() => {
+    let total = 0;
+    for (const item of editableMenuCatalog) {
+      const entry = menuDraft[item.id];
+      if (entry && entry.quantity > 0) {
+        total += item.price * entry.quantity;
+      }
+    }
+    return total;
+  }, [editableMenuCatalog, menuDraft]);
+
+  const draftTotalQty = useMemo(() => {
+    return Object.values(menuDraft).reduce((s, e) => s + (e.quantity || 0), 0);
+  }, [menuDraft]);
+
+  const visibleDraftMenu = useMemo(() => {
+    const q = menuSearchDraft.trim().toLowerCase();
+    return editableMenuCatalog.filter((item) => {
+      if (item.category !== menuTabDraft) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [editableMenuCatalog, menuTabDraft, menuSearchDraft]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -126,8 +192,33 @@ export default function ReservationsTab({
     };
   }, [reservations]);
 
+  const updateDraftQty = (menuItemId: string, delta: number) => {
+    setMenuDraft((prev) => {
+      const current = prev[menuItemId] ?? { quantity: 0, notes: "" };
+      const nextQty = Math.max(0, current.quantity + delta);
+      if (nextQty === 0) {
+        const copy = { ...prev };
+        delete copy[menuItemId];
+        return copy;
+      }
+      return { ...prev, [menuItemId]: { ...current, quantity: nextQty } };
+    });
+  };
+
+  const updateDraftNote = (menuItemId: string, notes: string) => {
+    setMenuDraft((prev) => {
+      const current = prev[menuItemId];
+      if (!current) return prev;
+      return { ...prev, [menuItemId]: { ...current, notes } };
+    });
+  };
+
   const handleOpenCreate = () => {
     setFormError("");
+    setMenuTabDraft("makanan");
+    setMenuSearchDraft("");
+    setLegacyMenuItems([]);
+    setMenuDraft({});
     setForm({
       id: "",
       customerName: "",
@@ -149,6 +240,17 @@ export default function ReservationsTab({
 
   const handleOpenEdit = (res: Reservation) => {
     setFormError("");
+    setMenuTabDraft("makanan");
+    setMenuSearchDraft("");
+    const nextDraft: Record<string, { quantity: number; notes: string }> = {};
+    for (const item of res.items) {
+      nextDraft[item.menuItemId] = {
+        quantity: item.quantity,
+        notes: item.notes || "",
+      };
+    }
+    setLegacyMenuItems(res.items);
+    setMenuDraft(nextDraft);
     setForm({
       id: res.id,
       customerName: res.customerName,
@@ -171,12 +273,21 @@ export default function ReservationsTab({
     setFormError("");
     setSavingForm(true);
     try {
+      const items = Object.entries(menuDraft)
+        .filter(([, val]) => val.quantity > 0)
+        .map(([menuItemId, val]) => ({
+          menuItemId,
+          quantity: val.quantity,
+          notes: val.notes,
+        }));
+
       const payload = {
         customerName: form.customerName,
         customerPhone: form.customerPhone,
         reservationDate: form.reservationDate,
         locationId: form.locationId,
         seatCount: Number(form.seatCount),
+        items,
         dpAmount: Number(form.dpAmount),
         bankTarget: form.bankTarget,
         senderName: form.senderName,
@@ -569,7 +680,7 @@ export default function ReservationsTab({
                     className="h-9 px-3 rounded-xl border border-[#dcd4c6] hover:bg-[#f4f1eb] text-[#1a2420] text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit
+                    Edit / Menu
                   </button>
 
                   <button
@@ -805,6 +916,131 @@ export default function ReservationsTab({
                   onChange={(e) => setForm({ ...form, adminNote: e.target.value })}
                   className="w-full h-10 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-sm"
                 />
+              </div>
+
+              {/* Editor Menu Pesanan (Makanan & Minuman) */}
+              <div className="pt-3 border-t border-[#e6dfd3] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-sm text-[#0f4c3a]">
+                      Menu Pesanan ({draftTotalQty} item)
+                    </p>
+                    <p className="text-[11px] text-[#5c6b64]">
+                      Tambah, kurangi, atau ubah catatan menu langsung di sini.
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] text-[#5c6b64]">Estimasi Subtotal</p>
+                    <p className="text-sm font-bold text-[#0f4c3a]">
+                      {formatRupiah(draftSubtotal)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#ece6db]">
+                  <button
+                    type="button"
+                    onClick={() => setMenuTabDraft("makanan")}
+                    className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 ${
+                      menuTabDraft === "makanan"
+                        ? "bg-white text-[#0f4c3a] shadow-xs"
+                        : "text-[#5c6b64]"
+                    }`}
+                  >
+                    <Utensils className="h-3.5 w-3.5" />
+                    Makanan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuTabDraft("minuman")}
+                    className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 ${
+                      menuTabDraft === "minuman"
+                        ? "bg-white text-[#0f4c3a] shadow-xs"
+                        : "text-[#5c6b64]"
+                    }`}
+                  >
+                    <Coffee className="h-3.5 w-3.5" />
+                    Minuman
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={menuSearchDraft}
+                  onChange={(e) => setMenuSearchDraft(e.target.value)}
+                  placeholder="Cari nama menu..."
+                  className="w-full h-9 px-3 rounded-xl border border-[#dcd4c6] bg-[#faf8f4] text-xs"
+                />
+
+                <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
+                  {visibleDraftMenu.length === 0 ? (
+                    <p className="text-center text-[#7a8680] py-4">
+                      Menu tidak ditemukan.
+                    </p>
+                  ) : (
+                    visibleDraftMenu.map((item) => {
+                      const entry = menuDraft[item.id];
+                      const qty = entry?.quantity ?? 0;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`rounded-xl border p-2.5 space-y-2 ${
+                            qty > 0
+                              ? "border-[#0f4c3a] bg-[#f4f7f5]"
+                              : "border-[#e6dfd3] bg-[#faf8f4]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[#1a2420] truncate">
+                                {item.name}
+                                {item.isLegacy ? (
+                                  <span className="ml-1 text-[10px] text-amber-700">
+                                    (arsip)
+                                  </span>
+                                ) : null}
+                              </p>
+                              <p className="text-[11px] font-semibold text-[#0f4c3a]">
+                                {formatRupiah(item.price)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => updateDraftQty(item.id, -1)}
+                                disabled={qty === 0}
+                                className="h-7 w-7 rounded-lg bg-white border border-[#dcd4c6] flex items-center justify-center disabled:opacity-40"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <span className="w-6 text-center font-bold text-[#0f4c3a]">
+                                {qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateDraftQty(item.id, 1)}
+                                className="h-7 w-7 rounded-lg bg-[#0f4c3a] text-white flex items-center justify-center"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                          {qty > 0 ? (
+                            <input
+                              type="text"
+                              value={entry?.notes ?? ""}
+                              onChange={(e) =>
+                                updateDraftNote(item.id, e.target.value)
+                              }
+                              placeholder="Catatan menu (mis. pedas sedang, less sugar)..."
+                              className="w-full h-8 px-2.5 rounded-lg bg-white border border-[#dcd4c6] text-[11px]"
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
 
               <div className="flex gap-2 pt-2">

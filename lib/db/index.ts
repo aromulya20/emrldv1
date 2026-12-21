@@ -423,12 +423,40 @@ export async function markReservationWaSent(
   });
 }
 
+function resolveAdminReservationItems(
+  db: LocalDbSchema,
+  reqItems: { menuItemId: string; quantity: number; notes?: string }[],
+  existingItems: ReservationMenuItem[] = []
+): ReservationMenuItem[] {
+  const out: ReservationMenuItem[] = [];
+  for (const reqItem of reqItems) {
+    const qty = Math.floor(Number(reqItem.quantity));
+    if (qty <= 0) continue;
+
+    const menu = db.menuItems.find((m) => m.id === reqItem.menuItemId);
+    const prev = existingItems.find((e) => e.menuItemId === reqItem.menuItemId);
+
+    if (!menu && !prev) continue;
+
+    out.push({
+      menuItemId: menu ? menu.id : prev!.menuItemId,
+      category: menu ? menu.category : prev!.category,
+      name: menu ? menu.name : prev!.name,
+      price: menu ? menu.price : prev!.price,
+      quantity: qty,
+      notes: (reqItem.notes ?? "").trim().slice(0, 120),
+    });
+  }
+  return out;
+}
+
 export async function createAdminManualReservation(input: {
   customerName: string;
   customerPhone: string;
   reservationDate: string;
   locationId: string;
   seatCount: number;
+  items?: { menuItemId: string; quantity: number; notes?: string }[];
   dpAmount: number;
   bankTarget: string;
   senderName: string;
@@ -447,6 +475,11 @@ export async function createAdminManualReservation(input: {
       code = generateBookingCode(input.reservationDate);
     }
 
+    const items = input.items
+      ? resolveAdminReservationItems(db, input.items)
+      : [];
+    const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
     const nowIso = new Date().toISOString();
     const reservation: Reservation = {
       id: `res-${crypto.randomUUID().slice(0, 10)}`,
@@ -457,8 +490,8 @@ export async function createAdminManualReservation(input: {
       locationId: loc.id,
       locationName: loc.name,
       seatCount: Math.max(1, Math.floor(input.seatCount)),
-      items: [],
-      subtotal: 0,
+      items,
+      subtotal,
       dpAmount: Math.max(0, Math.round(input.dpAmount)),
       bankTarget: input.bankTarget.trim(),
       senderName: input.senderName.trim(),
@@ -483,6 +516,7 @@ export async function updateAdminReservationDetails(
     reservationDate?: string;
     locationId?: string;
     seatCount?: number;
+    items?: { menuItemId: string; quantity: number; notes?: string }[];
     dpAmount?: number;
     bankTarget?: string;
     senderName?: string;
@@ -508,6 +542,15 @@ export async function updateAdminReservationDetails(
       locationName = loc.name;
     }
 
+    const items =
+      patch.items !== undefined
+        ? resolveAdminReservationItems(db, patch.items, current.items)
+        : current.items;
+    const subtotal =
+      patch.items !== undefined
+        ? items.reduce((sum, i) => sum + i.price * i.quantity, 0)
+        : current.subtotal;
+
     db.reservations[idx] = {
       ...current,
       customerName: patch.customerName?.trim() || current.customerName,
@@ -519,6 +562,8 @@ export async function updateAdminReservationDetails(
         patch.seatCount !== undefined
           ? Math.max(1, Math.floor(patch.seatCount))
           : current.seatCount,
+      items,
+      subtotal,
       dpAmount:
         patch.dpAmount !== undefined
           ? Math.max(0, Math.round(patch.dpAmount))

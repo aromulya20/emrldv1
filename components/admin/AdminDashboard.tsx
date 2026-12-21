@@ -366,6 +366,7 @@ export default function AdminDashboard({
             reservations={data.reservations}
             locations={data.locations}
             bankAccounts={data.bankAccounts}
+            menuItems={data.menuItems}
             todayWib={data.todayWib}
             restaurantName={data.settings.restaurantName}
             onRefresh={() => refresh(false)}
