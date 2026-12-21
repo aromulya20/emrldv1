@@ -7,6 +7,7 @@ import {
   ChefHat,
   ClipboardCheck,
   DatabaseBackup,
+  LayoutDashboard,
   Lock,
   LogOut,
   MapPin,
@@ -22,10 +23,12 @@ import KitchenSummaryTab from "./KitchenSummaryTab";
 import LocationsTab from "./LocationsTab";
 import MasterAccessTab from "./MasterAccessTab";
 import MenuPromoTab from "./MenuPromoTab";
+import OverviewDashboardTab from "./OverviewDashboardTab";
 import ReservationsTab from "./ReservationsTab";
 import type { AdminOverviewData } from "./types";
 
 type AdminTab =
+  | "dashboard"
   | "reservations"
   | "kitchen"
   | "locations"
@@ -55,7 +58,14 @@ export default function AdminDashboard({
       short: string;
       icon: typeof ClipboardCheck;
       badge?: number;
-    }[] = [];
+    }[] = [
+      {
+        id: "dashboard",
+        label: "Dashboard",
+        short: "Beranda",
+        icon: LayoutDashboard,
+      },
+    ];
 
     if (hasAdminPermission(data.currentUser, "reservations")) {
       items.push({
@@ -358,6 +368,16 @@ export default function AdminDashboard({
             Akun Anda belum memiliki hak akses menu apa pun. Silakan hubungi{" "}
             <strong>Master Admin</strong>.
           </div>
+        ) : null}
+
+        {tab === "dashboard" ? (
+          <OverviewDashboardTab
+            data={data}
+            liveActiveLocks={liveActiveLocks}
+            liveLockedSeatsTotal={liveLockedSeatsTotal}
+            onNavigate={setTab}
+            onOpenLocksModal={() => setShowLocksModal(true)}
+          />
         ) : null}
 
         {tab === "reservations" &&
