@@ -399,19 +399,19 @@ export default function ReservationsTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="surface-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-[#1a2420]">
+          <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#17211d] tracking-tight">
             Validasi Pesanan Masuk
           </h2>
-          <p className="text-xs text-[#5c6b64]">
+          <p className="text-xs sm:text-sm text-[#586760] mt-1">
             Kelola CRUD reservasi, cek bukti TF, kirim Reminder Hari-H & Ucapan Terima Kasih via WA (otomatis nonaktif setelah dikirim).
           </p>
         </div>
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="h-10 px-4 rounded-xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+          className="btn-emerald h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
         >
           <Plus className="h-4 w-4" />
           Tambah Pesanan

@@ -6,22 +6,25 @@
 }
 
 :root {
-  --emerald-deep: #0f4c3a;
-  --emerald-dark: #0a3629;
-  --emerald-soft: #e8f1ed;
-  --gold-accent: #c48f45;
-  --gold-soft: #f8f1e4;
-  --cream-bg: #faf8f4;
+  --emerald-deep: #0e4a38;
+  --emerald-mid: #14634c;
+  --emerald-dark: #072d22;
+  --emerald-soft: #eaf2ee;
+  --gold-accent: #c9964c;
+  --gold-light: #f0cf95;
+  --gold-soft: #faf3e6;
+  --cream-bg: #f6f4ee;
   --surface: #ffffff;
-  --border-warm: #e6dfd3;
-  --ink-primary: #1a2420;
-  --ink-muted: #5c6b64;
+  --border-warm: #e4ddd0;
+  --ink-primary: #17211d;
+  --ink-muted: #586760;
 }
 
 html {
   background-color: var(--cream-bg);
   color: var(--ink-primary);
   -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -29,11 +32,156 @@ body {
   background-color: var(--cream-bg);
   color: var(--ink-primary);
   min-height: 100dvh;
+  text-rendering: optimizeLegibility;
+}
+
+/* Soft botanical ambient background (zero images, GPU-friendly) */
+.bg-ambient-canvas {
+  background-color: #f6f4ee;
+  background-image:
+    radial-gradient(circle at 8% 0%, rgba(14, 74, 56, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 96% 12%, rgba(201, 150, 76, 0.11) 0%, transparent 38%),
+    radial-gradient(circle at 50% 100%, rgba(14, 74, 56, 0.05) 0%, transparent 45%);
+}
+
+/* Rich layered emerald mesh for hero banners, receipts, login & sidebar */
+.bg-emerald-mesh {
+  background-color: #0b3f30;
+  background-image:
+    radial-gradient(circle at 88% 12%, rgba(240, 207, 149, 0.24) 0%, transparent 44%),
+    radial-gradient(circle at 12% 90%, rgba(20, 120, 88, 0.45) 0%, transparent 48%),
+    linear-gradient(145deg, #0b3c2d 0%, #0f523e 52%, #083024 100%);
+}
+
+/* Frosted sticky header & bottom action bar */
+.glass-bar {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Elevated warm cards with refined hairline shadows */
+.surface-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(23, 33, 29, 0.075);
+  box-shadow:
+    0 1px 2px rgba(11, 63, 48, 0.03),
+    0 8px 24px -12px rgba(11, 63, 48, 0.08);
+}
+
+.surface-card-hover {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+}
+
+.surface-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 2px 6px rgba(11, 63, 48, 0.05),
+    0 16px 32px -14px rgba(11, 63, 48, 0.14);
+}
+
+/* Primary botanical button */
+.btn-emerald {
+  background: linear-gradient(135deg, #0f533f 0%, #0b3d2e 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 18px -8px rgba(11, 61, 46, 0.55);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 24px -10px rgba(11, 61, 46, 0.65);
+}
+
+.btn-emerald:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #f5d89f 0%, #dfb468 100%);
+  color: #082e23;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 18px -10px rgba(154, 108, 34, 0.55);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.btn-gold:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Ergonomic inputs with soft emerald focus ring */
+.input-modern {
+  border: 1px solid #dbd3c4;
+  background-color: #faf8f4;
+  color: var(--ink-primary);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.input-modern:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: #0e4a38;
+  box-shadow: 0 0 0 3.5px rgba(14, 74, 56, 0.12);
+}
+
+/* Smooth lightweight entrance animations */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-scale-in {
+  animation: scaleIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-scale-in {
+    animation: none;
+  }
+  .surface-card-hover:hover {
+    transform: none;
+  }
 }
 
 /* Smooth safe-area bottom padding for iOS notch/home-indicator devices */
 .pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
 }
 
 /* Hide scrollbars cleanly for horizontal carousels on mobile */
@@ -45,11 +193,37 @@ body {
   scrollbar-width: none;
 }
 
+/* Cohesive visual polish for admin management tabs */
+.admin-content-stage .bg-white.border {
+  border-color: rgba(23, 33, 29, 0.08);
+  box-shadow:
+    0 1px 2px rgba(11, 63, 48, 0.025),
+    0 8px 22px -14px rgba(11, 63, 48, 0.1);
+}
+
+.admin-content-stage input:focus,
+.admin-content-stage select:focus,
+.admin-content-stage textarea:focus {
+  border-color: #0e4a38;
+  box-shadow: 0 0 0 3px rgba(14, 74, 56, 0.11);
+  outline: none;
+}
+
+.admin-content-stage button {
+  transition: transform 140ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+}
+
+.admin-content-stage button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 @media print {
   .no-print {
     display: none !important;
   }
-  body {
+  body,
+  .bg-ambient-canvas {
     background: #ffffff !important;
+    background-image: none !important;
   }
 }

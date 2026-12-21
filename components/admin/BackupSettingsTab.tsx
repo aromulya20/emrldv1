@@ -138,11 +138,11 @@ export default function BackupSettingsTab({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-serif text-2xl font-bold text-[#1a2420]">
+      <div className="surface-card rounded-3xl p-5 sm:p-6">
+        <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#17211d] tracking-tight">
           Backup Spreadsheet & Pengaturan
         </h2>
-        <p className="text-xs text-[#5c6b64]">
+        <p className="text-xs sm:text-sm text-[#586760] mt-1">
           Backup otomatis berjalan <strong>2× sehari (12:00 WIB &amp; 22:00 WIB)</strong> tanpa perlu setting ulang, ditambah export Excel berdesain rapi dengan filter.
         </p>
       </div>

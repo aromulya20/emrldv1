@@ -122,12 +122,12 @@ export default function KitchenSummaryTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+      <div className="surface-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-[#1a2420]">
+          <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#17211d] tracking-tight">
             Ringkasan Menu Dapur (Besok)
           </h2>
-          <p className="text-xs text-[#5c6b64]">
+          <p className="text-xs sm:text-sm text-[#586760] mt-1">
             Daftar persiapan terpisah antara makanan dan minuman, dapat difilter berdasarkan nama pelanggan.
           </p>
         </div>
@@ -135,7 +135,7 @@ export default function KitchenSummaryTab({
           <button
             type="button"
             onClick={() => void handleCopyText()}
-            className="h-9 px-3.5 rounded-xl bg-[#0f4c3a] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            className="btn-emerald h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
           >
             {copied ? (
               <>

@@ -199,20 +199,22 @@ export default function MasterAccessTab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="surface-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-[#1a2420] flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-[#c48f45]" />
+          <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#17211d] tracking-tight flex items-center gap-2.5">
+            <span className="h-9 w-9 rounded-xl bg-[#faf3e6] border border-[#ebd9b8] flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-5 w-5 text-[#b5802e]" />
+            </span>
             Master Akses & User Admin
           </h2>
-          <p className="text-xs text-[#5c6b64]">
+          <p className="text-xs sm:text-sm text-[#586760] mt-1">
             Kelola seluruh akun pengguna admin, reset password, aktif/nonaktif, dan atur hak akses setiap menu.
           </p>
         </div>
         <button
           type="button"
           onClick={handleOpenNew}
-          className="h-10 px-4 rounded-xl bg-[#0f4c3a] hover:bg-[#0a3629] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          className="btn-emerald h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
         >
           <Plus className="h-4 w-4" />
           Tambah User Admin

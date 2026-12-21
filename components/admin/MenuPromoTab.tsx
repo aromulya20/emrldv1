@@ -191,12 +191,12 @@ export default function MenuPromoTab({
     <div className="space-y-8">
       {/* SECTION 1: Buku Menu & Poster Diskon Khusus (Gambar & PDF!) */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="surface-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif text-2xl font-bold text-[#1a2420]">
+            <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#17211d] tracking-tight">
               Buku Menu & Poster Diskon (Gambar / PDF)
             </h2>
-            <p className="text-xs text-[#5c6b64]">
+            <p className="text-xs sm:text-sm text-[#586760] mt-1">
               Unggah atau ubah buku menu dalam format <strong>Gambar (JPG/PNG/WebP)</strong> atau <strong>PDF</strong> — tampil langsung untuk pelanggan.
             </p>
           </div>
