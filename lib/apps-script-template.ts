@@ -62,28 +62,32 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `function doPost(e) {
   rows.forEach(function(r) {
     var code = String(r.code || "").trim();
     if (!code) return;
+    var safeText = function(v, fallback) {
+      var s = String(v == null || v === "" ? (fallback || "") : v);
+      return /^[=+\\-@\\t\\r]/.test(s) ? "'" + s : s;
+    };
     mapByCode[code] = [
-      r.code || "",
-      r.reservationDate || "",
-      r.customerName || "",
+      safeText(r.code, ""),
+      safeText(r.reservationDate, ""),
+      safeText(r.customerName, ""),
       "'" + String(r.customerPhone || ""),
-      r.locationName || "",
+      safeText(r.locationName, ""),
       Number(r.seatCount || 0),
-      r.makanan || "-",
-      r.minuman || "-",
+      safeText(r.makanan, "-"),
+      safeText(r.minuman, "-"),
       Number(r.subtotal || 0),
       Number(r.dpAmount || 0),
-      r.bankTarget || "-",
-      r.senderName || "-",
-      r.status || "Menunggu Validasi",
-      r.reminderSentAt || "Belum",
-      r.thankYouSentAt || "Belum",
+      safeText(r.bankTarget, "-"),
+      safeText(r.senderName, "-"),
+      safeText(r.status, "Menunggu Validasi"),
+      safeText(r.reminderSentAt, "Belum"),
+      safeText(r.thankYouSentAt, "Belum"),
       r.paymentProofUrl && String(r.paymentProofUrl).indexOf("http") === 0
         ? r.paymentProofUrl
-        : (r.paymentProofUrl || "-"),
-      r.customerNote || "-",
-      r.adminNote || "-",
-      r.createdAt || ""
+        : safeText(r.paymentProofUrl, "-"),
+      safeText(r.customerNote, "-"),
+      safeText(r.adminNote, "-"),
+      safeText(r.createdAt, "")
     ];
   });
 

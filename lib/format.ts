@@ -126,7 +126,11 @@ export function buildAdminThankYouWaUrl(
 }
 
 export function escapeCsvCell(val: string | number | null | undefined): string {
-  const str = String(val ?? "");
+  let str = String(val ?? "");
+  // Prevent CSV/Excel formula injection (e.g. =HYPERLINK, +CMD, @SUM)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

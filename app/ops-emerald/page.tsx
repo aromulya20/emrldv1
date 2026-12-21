@@ -3,6 +3,7 @@ import { getCurrentAdminUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { listAdminUsers } from "@/lib/db/admin-users";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
+import { hasAdminPermission } from "@/lib/permissions";
 import { isBlobConfigured, getBlobEnvKeyNames } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 import AdminDashboard from "@/components/admin/AdminDashboard";
@@ -34,12 +35,21 @@ export default async function HiddenAdminPage() {
     0
   );
 
+  const canManageBackup = hasAdminPermission(currentUser, "backup");
+  const safeSettings = canManageBackup
+    ? db.settings
+    : {
+        ...db.settings,
+        googleSheetsWebhookUrl: "",
+        googleSheetsBackupSecret: "",
+      };
+
   return (
     <AdminDashboard
       initialData={{
         currentUser,
         adminUsers,
-        settings: db.settings,
+        settings: safeSettings,
         operational: getOperationalStatus(db.settings),
         todayWib: getTodayWib(),
         tomorrowWib: getTomorrowWib(),

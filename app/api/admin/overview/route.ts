@@ -3,6 +3,7 @@ import { getCurrentAdminUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { listAdminUsers } from "@/lib/db/admin-users";
 import { getDatabaseUrl } from "@/lib/db/postgres-store";
+import { hasAdminPermission } from "@/lib/permissions";
 import { getBlobEnvKeyNames, isBlobConfigured } from "@/lib/storage";
 import { getOperationalStatus, getTodayWib, getTomorrowWib } from "@/lib/time";
 
@@ -28,10 +29,19 @@ export async function GET() {
       0
     );
 
+    const canManageBackup = hasAdminPermission(currentUser, "backup");
+    const safeSettings = canManageBackup
+      ? db.settings
+      : {
+          ...db.settings,
+          googleSheetsWebhookUrl: "",
+          googleSheetsBackupSecret: "",
+        };
+
     return NextResponse.json({
       currentUser,
       adminUsers,
-      settings: db.settings,
+      settings: safeSettings,
       operational: getOperationalStatus(db.settings),
       todayWib: getTodayWib(),
       tomorrowWib: getTomorrowWib(),
